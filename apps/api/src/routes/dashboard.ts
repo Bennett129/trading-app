@@ -62,7 +62,7 @@ export async function listWatchlists(db: Db, userId: string): Promise<Watchlist[
   }));
 }
 
-async function heldSymbols(db: Db, userId: string): Promise<string[]> {
+export async function heldSymbols(db: Db, userId: string): Promise<string[]> {
   const account = await getActiveAccount(db, userId);
   if (!account) return [];
   const rows = await db
@@ -73,7 +73,11 @@ async function heldSymbols(db: Db, userId: string): Promise<string[]> {
 }
 
 /** Limits concurrency so a cold cache doesn't flood market-intel (and SEC behind it). */
-async function mapLimit<T, R>(items: T[], limit: number, fn: (t: T) => Promise<R>): Promise<R[]> {
+export async function mapLimit<T, R>(
+  items: T[],
+  limit: number,
+  fn: (t: T) => Promise<R>,
+): Promise<R[]> {
   const out: R[] = new Array(items.length);
   let next = 0;
   await Promise.all(

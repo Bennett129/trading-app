@@ -89,5 +89,10 @@ database), e.g. `TEST_DATABASE_URL=postgres://trading:trading@localhost:5432/tra
   move/resize too): watchlists with sparklines, shortcuts, portfolio performance, trending
   movers, heatmap, upcoming events, insider and analyst feed, positions and orders, market
   pulse, news and active alerts. Watchlists can be managed from the dashboard or the stock page.
+- **Phase 8:** Calendar with three linked views: a month grid with a daily P&L heatmap and icons
+  (trades, earnings, dividends, alerts, notes), a graph view (equity curve or daily P&L bars) and
+  a mixed view whose bars and day strip highlight each other and can be brushed to total a
+  range. A day drawer shows start/end equity, an intraday curve, fills, events, cash, alerts and
+  notes (add or delete). P&L spans account resets.
 
 > Simulated trading for education. Market data © its providers; not investment advice.

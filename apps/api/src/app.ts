@@ -15,6 +15,7 @@ import { MarketService } from "./market/service.js";
 import { createMailer, type Mailer } from "./notify/email.js";
 import { alertRoutes } from "./routes/alerts.js";
 import { authRoutes, requireUser } from "./routes/auth.js";
+import { calendarRoutes } from "./routes/calendar.js";
 import { dashboardRoutes } from "./routes/dashboard.js";
 import { marketRoutes } from "./routes/market.js";
 import { meRoutes } from "./routes/me.js";
@@ -126,6 +127,13 @@ export async function buildApp(config: Config, deps: AppDeps = {}): Promise<Fast
     const engine = new TradingEngine(deps.db, market, deps.clock, app.log);
     app.decorate("engine", engine);
     await app.register(tradingRoutes, { engine, requireUser: requireUser(auth) });
+    await app.register(calendarRoutes, {
+      db: deps.db,
+      engine,
+      intel,
+      requireUser: requireUser(auth),
+      clock: deps.clock,
+    });
     const mailer = deps.mailer ?? createMailer(config, app.log);
     const alerts = new AlertService(
       deps.db,

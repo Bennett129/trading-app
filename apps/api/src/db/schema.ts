@@ -396,3 +396,20 @@ export const dashboards = pgTable("dashboards", {
   layouts: jsonb("layouts").notNull(),
   updatedAt: updatedAt(),
 });
+
+/** Free-text notes pinned to a day (and optionally a symbol); shown on the Calendar. */
+export const notes = pgTable(
+  "notes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** New York date, YYYY-MM-DD. */
+    date: text("date").notNull(),
+    symbol: text("symbol"),
+    body: text("body").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("notes_user_date_idx").on(t.userId, t.date)],
+);

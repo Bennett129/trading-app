@@ -361,7 +361,12 @@ export class IntelService {
    * Earnings, dividends, splits, analyst actions and open-market insider trades between two
    * dates, flattened into chart markers. Each source is optional: a missing one becomes a warning.
    */
-  async events(symbol: string, from: Date, to: Date): Promise<StockEvents> {
+  async events(
+    symbol: string,
+    from: Date,
+    to: Date,
+    opts: { corporateOnly?: boolean } = {},
+  ): Promise<StockEvents> {
     const c = this.c();
     const today = ymd(this.clock());
     const days = Math.min(
@@ -370,8 +375,8 @@ export class IntelService {
     );
     const [ev, ins, an] = await Promise.allSettled([
       c.get<RawEvents>(`/v1/tickers/${enc(symbol)}/events?start=${ymd(from)}&end=${ymd(to)}`, HOUR),
-      this.insiders(symbol, days),
-      this.analysts(symbol),
+      opts.corporateOnly ? Promise.resolve(null) : this.insiders(symbol, days),
+      opts.corporateOnly ? Promise.resolve(null) : this.analysts(symbol),
     ]);
     const warnings: string[] = [];
     const errors: IntelUnavailable[] = [];
