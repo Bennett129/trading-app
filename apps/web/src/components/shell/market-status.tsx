@@ -3,7 +3,6 @@
 import { approximateUsSession, type MarketSession, marketStatusSchema } from "@trading/shared";
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/cn";
-import { API_URL } from "@/lib/env";
 
 const LABELS: Record<MarketSession, string> = {
   pre: "Pre-market",
@@ -27,7 +26,7 @@ export function MarketStatus() {
     let cancelled = false;
     const load = async () => {
       try {
-        const res = await fetch(`${API_URL}/market/status`, { cache: "no-store" });
+        const res = await fetch("/api/market/status", { cache: "no-store" });
         const status = marketStatusSchema.parse(await res.json());
         if (!cancelled) {
           setSession(status.session);

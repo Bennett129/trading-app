@@ -1,8 +1,14 @@
+import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 import { Sidebar } from "@/components/shell/sidebar";
 import { TopBar } from "@/components/shell/top-bar";
+import { getMe } from "@/lib/session";
 
-export default function AppLayout({ children }: { children: ReactNode }) {
+export default async function AppLayout({ children }: { children: ReactNode }) {
+  const me = await getMe();
+  if (!me) redirect("/sign-in");
+  if (!me.account) redirect("/onboarding");
+
   return (
     <div className="flex min-h-dvh">
       <a
@@ -13,7 +19,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
       </a>
       <Sidebar />
       <div className="flex min-w-0 flex-1 flex-col">
-        <TopBar />
+        <TopBar email={me.user.email} />
         <main id="main" className="mx-auto w-full max-w-7xl flex-1 p-4 md:p-6">
           {children}
         </main>

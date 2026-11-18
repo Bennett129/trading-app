@@ -5,8 +5,8 @@ from Alpaca; company intelligence comes from the separate [`market-intel`](../ma
 service. See [`PLAN.md`](PLAN.md) for the full design and roadmap.
 
 ```
-apps/web         Next.js app (UI, magic-link auth from phase 1)
-apps/api         Fastify API (market data, paper-trading engine, alerts, notifications)
+apps/web         Next.js app (UI); proxies /api/* to the API so cookies stay first-party
+apps/api         Fastify API (auth, paper-trading engine, market data, alerts, notifications)
 packages/shared  Types, zod schemas and helpers shared by web and api
 ```
 
@@ -15,24 +15,44 @@ packages/shared  Types, zod schemas and helpers shared by web and api
 ```bash
 corepack enable          # provides the pinned pnpm version
 pnpm install
-cp .env.example .env
-docker compose up -d     # postgres + redis (add `--profile intel` for market-intel)
+cp .env.example .env     # then set BETTER_AUTH_SECRET (command in the file)
+```
+
+**Postgres**, either:
+- a local install (e.g. PostgreSQL 18 on Windows):
+  `psql -U postgres -h localhost -f scripts/create-local-db.sql`
+- or Docker: `docker compose --profile db up -d`
+
+Then:
+
+```bash
+pnpm --filter @trading/api db:migrate
 pnpm dev                 # web on :3000, api on :4000
 ```
 
-| Command                     | What it does                   |
-| --------------------------- | ------------------------------ |
-| `pnpm dev`                  | Run web + api with hot reload  |
-| `pnpm build`                | Production build               |
-| `pnpm typecheck`            | TypeScript across all packages |
-| `pnpm test`                 | Unit tests (Vitest)            |
-| `pnpm lint` / `pnpm format` | Biome lint / auto-fix          |
+Open http://localhost:3000 and sign in with any email. Without `RESEND_API_KEY` the magic link
+is printed in the API terminal instead of emailed. With Resend's test sender
+(`onboarding@resend.dev`), emails only reach the address that owns the Resend account; verify a
+domain to send to anyone.
+
+| Command                                 | What it does                                 |
+| --------------------------------------- | -------------------------------------------- |
+| `pnpm dev`                              | Run web + api with hot reload                |
+| `pnpm build`                            | Production build                             |
+| `pnpm typecheck`                        | TypeScript across all packages               |
+| `pnpm test`                             | Unit tests (Vitest)                          |
+| `pnpm lint` / `pnpm format`             | Biome lint / auto-fix                        |
+| `pnpm --filter @trading/api db:generate` | New SQL migration from `src/db/schema.ts`    |
+| `pnpm --filter @trading/api db:migrate`  | Apply migrations                             |
+
+The API's auth/onboarding integration tests run when `TEST_DATABASE_URL` is set (they wipe that
+database), e.g. `TEST_DATABASE_URL=postgres://trading:trading@localhost:5432/trading_test pnpm test`.
 
 ## Status
 
-Phase 0 is done: monorepo, CI, API skeleton (`/health`, `/market/status`), and the app shell.
-The shell has a collapsible sidebar, top bar with ticker search, market status, theme toggle and
-notifications, plus an appearance settings page (theme, accent, font size, density, price
-colours, reduced motion).
+- **Phase 0:** monorepo, CI, app shell (sidebar, top bar with ticker search, market status,
+  theme toggle, notifications) and appearance settings.
+- **Phase 1:** email magic-link sign-in (Better Auth + Resend), onboarding with a chosen
+  starting balance, account reset (old account archived), user menu with sign-out.
 
 > Simulated trading for education. Market data © its providers; not investment advice.

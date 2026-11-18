@@ -1,17 +1,24 @@
 import { z } from "zod";
 
 /**
- * All env vars are validated once at startup. Integration settings are optional in phase 0, so
- * the API boots without them and reports them as "unconfigured" on /health.
+ * All env vars are validated once at startup. Integration settings are optional, so the API boots
+ * without them and reports them as "unconfigured" on /health. Auth and /api/me need DATABASE_URL.
  */
 const envSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   API_HOST: z.string().default("127.0.0.1"),
   API_PORT: z.coerce.number().int().positive().default(4000),
+  /** Public origin of the web app. The browser only talks to it; it proxies /api/* to us. */
   WEB_ORIGIN: z.string().url().default("http://localhost:3000"),
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace"]).default("info"),
 
   DATABASE_URL: z.string().optional(),
+  /** Signs session cookies. Required whenever DATABASE_URL is set (auth is enabled). */
+  BETTER_AUTH_SECRET: z.string().min(32, "must be at least 32 characters").optional(),
+  /** Without a key, magic links are printed to the API log (development only). */
+  RESEND_API_KEY: z.string().optional(),
+  EMAIL_FROM: z.string().default("Papertrade <onboarding@resend.dev>"),
+
   REDIS_URL: z.string().optional(),
   ALPACA_KEY_ID: z.string().optional(),
   ALPACA_SECRET_KEY: z.string().optional(),
@@ -22,9 +29,23 @@ const envSchema = z.object({
 export type Config = z.infer<typeof envSchema>;
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
-  const parsed = envSchema.safeParse(env);
-  if (!parsed.success) {
-    const issues = parsed.error.issues.map((i) => `  ${i.path.join(".")}: ${i.message}`);
+  // Treat empty strings (`KEY=` in .env) as unset.
+  const cleaned = Object.fromEntries(Object.entries(env).filter(([, v]) => v !== ""));
+  const parsed = envSchema.safeParse(cleaned);
+  const issues = parsed.success
+    ? []
+    : parsed.error.issues.map((i) => `  ${i.path.join(".")}: ${i.message}`);
+
+  if (parsed.success) {
+    const c = parsed.data;
+    if (c.DATABASE_URL && !c.BETTER_AUTH_SECRET) {
+      issues.push("  BETTER_AUTH_SECRET: required when DATABASE_URL is set");
+    }
+    if (c.NODE_ENV === "production" && c.DATABASE_URL && !c.RESEND_API_KEY) {
+      issues.push("  RESEND_API_KEY: required in production");
+    }
+  }
+  if (!parsed.success || issues.length) {
     throw new Error(`Invalid environment configuration:\n${issues.join("\n")}`);
   }
   return parsed.data;

@@ -1,12 +1,15 @@
 import { buildApp } from "./app.js";
 import { loadConfig } from "./config.js";
+import { createDb } from "./db/client.js";
 
 const config = loadConfig();
-const app = await buildApp(config);
+const database = config.DATABASE_URL ? createDb(config.DATABASE_URL) : null;
+const app = await buildApp(config, { db: database?.db });
 
 const shutdown = async (signal: string) => {
   app.log.info({ signal }, "shutting down");
   await app.close();
+  await database?.close();
   process.exit(0);
 };
 process.on("SIGINT", () => void shutdown("SIGINT"));

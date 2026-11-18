@@ -1,20 +1,24 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { PageHeader } from "@/components/page-header";
+import { getMe } from "@/lib/session";
+import { AccountSettings } from "./account-settings";
 import { AppearanceSettings } from "./appearance-settings";
 
 export const metadata: Metadata = { title: "Settings" };
 
-export default function SettingsPage() {
+export default async function SettingsPage() {
+  const me = await getMe();
+  if (!me?.account) redirect("/");
+
   return (
     <>
-      <PageHeader
-        title="Settings"
-        description="Changes apply instantly and are saved on this device."
-      />
+      <PageHeader title="Settings" description="Manage your paper account and appearance." />
+      <AccountSettings email={me.user.email} account={me.account} />
       <AppearanceSettings />
       <p className="mt-6 text-xs text-muted">
-        Trading, notification, data-key and account settings arrive with sign-in (phase 1). Your
-        appearance settings will then sync to your account.
+        Appearance settings are saved on this device. Trading, notification and data-key settings
+        arrive in later phases.
       </p>
     </>
   );

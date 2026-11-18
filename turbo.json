@@ -1,9 +1,13 @@
 {
   "$schema": "https://turbo.build/schema.json",
   "tasks": {
-    "build": { "dependsOn": ["^build"], "outputs": [".next/**", "!.next/cache/**", "dist/**"] },
+    "build": {
+      "dependsOn": ["^build"],
+      "env": ["API_INTERNAL_URL"],
+      "outputs": [".next/**", "!.next/cache/**", "dist/**"]
+    },
     "typecheck": { "dependsOn": ["^typecheck"] },
-    "test": {},
+    "test": { "env": ["TEST_DATABASE_URL"] },
     "dev": { "cache": false, "persistent": true }
   }
 }

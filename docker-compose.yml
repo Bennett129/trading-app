@@ -1,17 +1,19 @@
 # Local infrastructure. Run the apps themselves with `pnpm dev`.
+# Postgres: use a local install (see scripts/create-local-db.sql) or `docker compose --profile db up -d`.
 services:
   postgres:
-    image: postgres:17-alpine
+    image: postgres:18-alpine
     environment:
       POSTGRES_USER: trading
       POSTGRES_PASSWORD: trading
       POSTGRES_DB: trading
     ports: ["5432:5432"]
-    volumes: [pgdata:/var/lib/postgresql/data]
+    volumes: [pgdata:/var/lib/postgresql]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U trading"]
       interval: 5s
       retries: 10
+    profiles: [db]
 
   redis:
     image: redis:7-alpine

@@ -6,8 +6,9 @@ import { MarketStatus } from "./market-status";
 import { NotificationsBell } from "./notifications-bell";
 import { SymbolSearch } from "./symbol-search";
 import { ThemeToggle } from "./theme-toggle";
+import { UserMenu } from "./user-menu";
 
-export function TopBar() {
+export function TopBar({ email }: { email: string }) {
   const { setMobileNavOpen } = usePreferences();
   return (
     <header className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b bg-surface/85 px-4 backdrop-blur">
@@ -24,6 +25,7 @@ export function TopBar() {
         <MarketStatus />
         <ThemeToggle />
         <NotificationsBell />
+        <UserMenu email={email} />
       </div>
     </header>
   );
