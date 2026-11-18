@@ -22,6 +22,8 @@ const envSchema = z.object({
   REDIS_URL: z.string().optional(),
   ALPACA_KEY_ID: z.string().optional(),
   ALPACA_SECRET_KEY: z.string().optional(),
+  /** "iex" is free; "sip" (all US exchanges) needs a paid Alpaca data plan. */
+  ALPACA_FEED: z.enum(["iex", "sip"]).default("iex"),
   MARKET_INTEL_URL: z.string().url().optional(),
   MARKET_INTEL_API_KEY: z.string().optional(),
 });

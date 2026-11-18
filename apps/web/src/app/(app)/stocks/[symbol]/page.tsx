@@ -1,26 +1,24 @@
+import { assetSchema, DATA_SOURCES, normalizeSymbol } from "@trading/shared";
 import type { Metadata } from "next";
-import { ComingSoon, PageHeader } from "@/components/page-header";
+import { notFound } from "next/navigation";
+import { z } from "zod";
+import { apiGet } from "@/lib/api-server";
+import { StockView } from "./stock-view";
 
 type Props = { params: Promise<{ symbol: string }> };
 
+const assetResponse = assetSchema.extend({ source: z.enum(DATA_SOURCES) });
+
+const symbolOf = async (params: Props["params"]) =>
+  normalizeSymbol(decodeURIComponent((await params).symbol));
+
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  return { title: decodeURIComponent((await params).symbol).toUpperCase() };
+  return { title: await symbolOf(params) };
 }
 
 export default async function StockPage({ params }: Props) {
-  const symbol = decodeURIComponent((await params).symbol).toUpperCase();
-  return (
-    <>
-      <PageHeader title={symbol} description="Price chart, data layers and action lines." />
-      <ComingSoon
-        phase="Phase 2: Stock page"
-        items={[
-          "Chart with 1D / 1W / 1M / 6M / 1Y / All / custom ranges",
-          "Earnings, dividend, insider and analyst markers",
-          "Auto support/resistance and trend channels",
-          "Order ticket and data panels from market-intel",
-        ]}
-      />
-    </>
-  );
+  const symbol = await symbolOf(params);
+  const asset = await apiGet(`/api/market/assets/${encodeURIComponent(symbol)}`, assetResponse);
+  if (!asset) notFound();
+  return <StockView asset={asset} source={asset.source} />;
 }

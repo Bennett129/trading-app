@@ -30,6 +30,9 @@ pnpm --filter @trading/api db:migrate
 pnpm dev                 # web on :3000, api on :4000
 ```
 
+Without `ALPACA_KEY_ID`/`ALPACA_SECRET_KEY` the API serves deterministic **sample** prices, and
+the UI labels them as such.
+
 Open http://localhost:3000 and sign in with any email. Without `RESEND_API_KEY` the magic link
 is printed in the API terminal instead of emailed. With Resend's test sender
 (`onboarding@resend.dev`), emails only reach the address that owns the Resend account; verify a
@@ -54,5 +57,8 @@ database), e.g. `TEST_DATABASE_URL=postgres://trading:trading@localhost:5432/tra
   theme toggle, notifications) and appearance settings.
 - **Phase 1:** email magic-link sign-in (Better Auth + Resend), onboarding with a chosen
   starting balance, account reset (old account archived), user menu with sign-out.
+- **Phase 2:** market data behind a provider interface (Alpaca, or labelled synthetic sample
+  data when no keys are set), top-bar search with live prices, and the stock page chart
+  (1D/1W/1M/6M/1Y/All/custom, line or candles, volume, Eastern time axis).
 
 > Simulated trading for education. Market data © its providers; not investment advice.

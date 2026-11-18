@@ -349,7 +349,7 @@ The Alpaca implementation comes first. The provider is chosen per request (share
 |---|---|
 | 0 ✅ | Monorepo, docker-compose, CI, app shell (sidebar, top bar, theme, font size) |
 | 1 ✅ | Magic-link auth (Better Auth + Resend), onboarding with starting balance |
-| 2 | Market data gateway + symbol search + stock page chart with ranges |
+| 2 ✅ | Market data gateway + symbol search + stock page chart with ranges |
 | 3 | **Engine v1:** market/limit orders, ledger, positions, Portfolio page, equity snapshots |
 | 4 | Engine v2: stop, stop-limit, trailing, bracket/OCO, corporate actions |
 | 5 | Action lines + alert engine + notifications (in-app, email) + Alerts page |

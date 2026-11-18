@@ -1,6 +1,7 @@
 "use client";
 
 import * as Tooltip from "@radix-ui/react-tooltip";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { Preferences } from "@trading/shared";
 import { ThemeProvider } from "next-themes";
 import { createContext, type ReactNode, useCallback, useContext, useMemo, useState } from "react";
@@ -30,6 +31,12 @@ export function Providers({
 }) {
   const [prefs, setPrefs] = useState(initialPreferences);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [queryClient] = useState(
+    () =>
+      new QueryClient({
+        defaultOptions: { queries: { staleTime: 15_000, retry: 1, refetchOnWindowFocus: false } },
+      }),
+  );
 
   const update = useCallback((patch: Partial<Preferences>) => {
     setPrefs((prev) => {
@@ -48,10 +55,12 @@ export function Providers({
   );
 
   return (
-    <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
-      <Tooltip.Provider delayDuration={300}>
-        <PreferencesContext.Provider value={value}>{children}</PreferencesContext.Provider>
-      </Tooltip.Provider>
-    </ThemeProvider>
+    <QueryClientProvider client={queryClient}>
+      <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
+        <Tooltip.Provider delayDuration={300}>
+          <PreferencesContext.Provider value={value}>{children}</PreferencesContext.Provider>
+        </Tooltip.Provider>
+      </ThemeProvider>
+    </QueryClientProvider>
   );
 }
