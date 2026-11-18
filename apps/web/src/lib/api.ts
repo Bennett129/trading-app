@@ -28,7 +28,7 @@ export async function getJson<S extends z.ZodType>(
 
 /** POST/DELETE with JSON. Errors carry the API's `message` when it sends one (e.g. order rejections). */
 export async function sendJson<S extends z.ZodType>(
-  method: "POST" | "DELETE",
+  method: "POST" | "PATCH" | "DELETE",
   path: string,
   body: unknown,
   schema: S,
@@ -47,5 +47,6 @@ export async function sendJson<S extends z.ZodType>(
     if (data.message) err.message = data.message;
     throw err;
   }
+  if (res.status === 204) return schema.parse(undefined);
   return schema.parse(await res.json());
 }

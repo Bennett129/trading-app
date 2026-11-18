@@ -1,21 +1,17 @@
 import type { Metadata } from "next";
-import { ComingSoon, PageHeader } from "@/components/page-header";
+import { PageHeader } from "@/components/page-header";
+import { AlertsView } from "./alerts-view";
 
 export const metadata: Metadata = { title: "Alerts" };
 
 export default function AlertsPage() {
   return (
     <>
-      <PageHeader title="Alerts" description="Every alert and action line, across all symbols." />
-      <ComingSoon
-        phase="Phase 5: Lines & alerts"
-        items={[
-          "Price and trendline alerts",
-          "Stop, take-profit and trailing-stop lines",
-          "Distance-to-trigger for each line",
-          "In-app and email delivery",
-        ]}
+      <PageHeader
+        title="Alerts"
+        description="Price and trendline alerts across all symbols, plus your working stops and limits."
       />
+      <AlertsView />
     </>
   );
 }

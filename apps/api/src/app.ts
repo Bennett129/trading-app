@@ -4,12 +4,14 @@ import Fastify, { type FastifyInstance } from "fastify";
 import { createAuth } from "./auth.js";
 import type { Config } from "./config.js";
 import type { Db } from "./db/client.js";
+import { AlertService, scheduleAlerts } from "./engine/alerts.js";
 import { TradingEngine } from "./engine/trading.js";
 import { AlpacaProvider } from "./market/alpaca.js";
 import { ProviderError } from "./market/provider.js";
 import { SampleProvider } from "./market/sample.js";
 import { MarketService } from "./market/service.js";
 import { createMailer, type Mailer } from "./notify/email.js";
+import { alertRoutes } from "./routes/alerts.js";
 import { authRoutes, requireUser } from "./routes/auth.js";
 import { marketRoutes } from "./routes/market.js";
 import { meRoutes } from "./routes/me.js";
@@ -102,8 +104,26 @@ export async function buildApp(config: Config, deps: AppDeps = {}): Promise<Fast
     const engine = new TradingEngine(deps.db, market, deps.clock, app.log);
     app.decorate("engine", engine);
     await app.register(tradingRoutes, { engine, requireUser: requireUser(auth) });
+    const mailer = deps.mailer ?? createMailer(config, app.log);
+    const alerts = new AlertService(
+      deps.db,
+      market,
+      mailer,
+      config.WEB_ORIGIN,
+      deps.clock,
+      app.log,
+    );
+    app.decorate("alerts", alerts);
+    await app.register(alertRoutes, {
+      alerts,
+      db: deps.db,
+      requireUser: requireUser(auth),
+      clock: deps.clock,
+    });
     if (deps.runEngine) {
       engine.start();
+      const stopAlerts = scheduleAlerts(alerts, app.log);
+      app.addHook("onClose", async () => stopAlerts());
       app.addHook("onClose", async () => engine.stop());
     }
   } else {
@@ -125,5 +145,6 @@ declare module "fastify" {
   interface FastifyInstance {
     /** Present when a database is configured. */
     engine?: TradingEngine;
+    alerts?: AlertService;
   }
 }

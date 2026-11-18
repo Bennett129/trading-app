@@ -19,6 +19,7 @@ import {
 } from "../db/schema.js";
 import type { CorporateAction } from "../market/provider.js";
 import type { MarketService } from "../market/service.js";
+import { notify } from "../notify/notifications.js";
 import * as D from "./decimal.js";
 
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
@@ -160,6 +161,14 @@ async function applyOne(
           eq(corporateActionApplications.actionId, action.id),
         ),
       );
+    await notify(tx, {
+      userId: account.userId,
+      kind: "account",
+      title: `Dividend from ${action.symbol}: $${D.cash(amount)}`,
+      body: `${note}. Added to your cash.`,
+      link: `/stocks/${encodeURIComponent(action.symbol)}`,
+      createdAt: now,
+    });
     return true;
   }
 
@@ -214,5 +223,13 @@ async function applyOne(
         eq(corporateActionApplications.actionId, action.id),
       ),
     );
+  await notify(tx, {
+    userId: account.userId,
+    kind: "account",
+    title: `${action.symbol} ${label}`,
+    body: `${note}.${live.length ? ` ${live.length} open order(s) were adjusted to match.` : ""}`,
+    link: `/stocks/${encodeURIComponent(action.symbol)}`,
+    createdAt: now,
+  });
   return true;
 }

@@ -3,6 +3,7 @@ import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import {
   boolean,
   index,
+  jsonb,
   numeric,
   pgEnum,
   pgTable,
@@ -298,4 +299,60 @@ export const corporateActionApplications = pgTable(
     appliedAt: createdAt(),
   },
   (t) => [primaryKey({ columns: [t.accountId, t.actionId] })],
+);
+
+export const alertKind = pgEnum("alert_kind", ["price", "trendline"]);
+export const alertDirection = pgEnum("alert_direction", ["above", "below"]);
+export const alertTrigger = pgEnum("alert_trigger", ["touch", "close"]);
+export const alertStatus = pgEnum("alert_status", ["active", "triggered", "disabled", "expired"]);
+
+/** Price and trendline alerts. They belong to the user, so they survive account resets. */
+export const alerts = pgTable(
+  "alerts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    symbol: text("symbol").notNull(),
+    kind: alertKind("kind").notNull(),
+    price: priceCol("price"),
+    /** Trendlines: [{ t, price }, { t, price }] with t in Unix seconds. */
+    anchors: jsonb("anchors").$type<{ t: number; price: string }[]>(),
+    direction: alertDirection("direction").notNull(),
+    trigger: alertTrigger("trigger").notNull().default("touch"),
+    status: alertStatus("status").notNull().default("active"),
+    email: boolean("email").notNull().default(false),
+    note: text("note"),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+    /** Bars before this never fire the alert (set on create and on every re-arm or move). */
+    armedAt: timestamp("armed_at", { withTimezone: true }).notNull().defaultNow(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }),
+    triggeredAt: timestamp("triggered_at", { withTimezone: true }),
+    triggeredPrice: priceCol("triggered_price"),
+  },
+  (t) => [
+    index("alerts_user_idx").on(t.userId, t.createdAt),
+    index("alerts_active_idx").on(t.symbol).where(sql`${t.status} = 'active'`),
+  ],
+);
+
+export const notificationKind = pgEnum("notification_kind", ["alert", "fill", "order", "account"]);
+
+export const notifications = pgTable(
+  "notifications",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    kind: notificationKind("kind").notNull(),
+    title: text("title").notNull(),
+    body: text("body").notNull(),
+    link: text("link"),
+    createdAt: createdAt(),
+    readAt: timestamp("read_at", { withTimezone: true }),
+  },
+  (t) => [index("notifications_user_created_idx").on(t.userId, t.createdAt)],
 );

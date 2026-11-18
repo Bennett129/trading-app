@@ -68,5 +68,8 @@ database), e.g. `TEST_DATABASE_URL=postgres://trading:trading@localhost:5432/tra
   and stop-loss) and one-cancels-other exit pairs; gap-aware stop fills from 1-minute bars;
   splits and cash dividends from Alpaca applied to positions, open orders and cash; working
   orders drawn on the stock chart.
+- **Phase 5:** price and trendline alerts (touch or 1-minute close), drawn and dragged on the
+  chart; dragging order lines amends the order; in-app notifications for alerts, fills,
+  rejections, expiries, dividends and splits, with optional alert emails; the Alerts page.
 
 > Simulated trading for education. Market data © its providers; not investment advice.

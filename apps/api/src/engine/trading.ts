@@ -1,4 +1,6 @@
 import {
+  type AmendOrder,
+  amendOrderSchema,
   type Bar,
   type EquityRange,
   type Fill,
@@ -26,6 +28,7 @@ import {
   positions,
 } from "../db/schema.js";
 import type { MarketService } from "../market/service.js";
+import { notify } from "../notify/notifications.js";
 import { getActiveAccount } from "./accounts.js";
 import { applyCorporateActions } from "./corporate-actions.js";
 import * as D from "./decimal.js";
@@ -576,6 +579,95 @@ export class TradingEngine {
     return toOrderDto(fresh ?? order);
   }
 
+  /**
+   * Moves a working order's limit or stop (dragging its line on the chart). Buys re-check
+   * buying power at the new price. Trailing stops move by their trail, not here.
+   */
+  async amend(userId: string, orderId: string, input: AmendOrder): Promise<Order> {
+    const parsed = amendOrderSchema.safeParse(input);
+    if (!parsed.success) {
+      throw new OrderRejectedError(parsed.error.issues[0]?.message ?? "Invalid change");
+    }
+    const account = await this.accountFor(userId);
+    const now = this.clock();
+    const updated = await this.db.transaction(async (tx) => {
+      const [locked] = await tx
+        .select()
+        .from(paperAccounts)
+        .where(eq(paperAccounts.id, account.id))
+        .for("update");
+      const [order] = await tx
+        .select()
+        .from(orders)
+        .where(and(eq(orders.id, orderId), eq(orders.accountId, account.id)))
+        .for("update");
+      if (!order || !locked) throw new NotFoundError("order not found");
+      if (!LIVE.includes(order.status as (typeof LIVE)[number])) {
+        throw new OrderRejectedError(`This order is already ${order.status}`);
+      }
+      const { limitPrice, stopPrice } = parsed.data;
+      const hasLimit = order.type === "limit" || order.type === "stop_limit";
+      const hasStop = order.type === "stop" || order.type === "stop_limit";
+      if (limitPrice && !hasLimit) throw new OrderRejectedError("This order has no limit price");
+      if (stopPrice && !hasStop) {
+        throw new OrderRejectedError(
+          order.type === "trailing_stop"
+            ? "Trailing stops follow the price; change the trail instead"
+            : "This order has no stop price",
+        );
+      }
+      const limit = limitPrice ? D.dec(limitPrice) : optDec(order.limitPrice);
+      const stop = stopPrice ? D.dec(stopPrice) : optDec(order.stopPrice);
+      if (
+        order.type === "stop_limit" &&
+        order.side === "sell" &&
+        limit &&
+        stop &&
+        D.cmp(limit, stop) > 0
+      ) {
+        throw new OrderRejectedError("A sell stop-limit's limit must be at or below its stop");
+      }
+
+      let reservedCash = order.reservedCash;
+      if (order.side === "buy" && order.status === "open" && order.qty) {
+        const qty = D.dec(order.qty);
+        const basis = hasLimit && limit ? limit : D.mul(stop ?? D.ZERO, D.dec("1.02"));
+        const reserve = amountFor(qty, basis);
+        const available = D.sub(
+          D.dec(locked.cash),
+          await this.reservedCash(tx, account.id, order.id),
+        );
+        if (D.cmp(reserve, available) > 0) {
+          throw new OrderRejectedError(
+            `Not enough buying power: needs $${D.cash(reserve)}, you have $${D.cash(available)}`,
+          );
+        }
+        reservedCash = D.cash(reserve);
+      }
+      const [row] = await tx
+        .update(orders)
+        .set({
+          ...(limitPrice ? { limitPrice: D.price(D.dec(limitPrice)) } : {}),
+          ...(stopPrice ? { stopPrice: D.price(D.dec(stopPrice)), triggeredAt: null } : {}),
+          reservedCash,
+          // Bars from before the change must not fill it at the new price.
+          activatedAt: order.status === "open" ? now : order.activatedAt,
+        })
+        .where(eq(orders.id, order.id))
+        .returning();
+      if (!row) throw new NotFoundError("order not found");
+      return row;
+    });
+
+    // Dragged to a price that's already reached: fill now if the market is open.
+    if (updated.status === "open" && (await this.market.status()).session === "open") {
+      const snap = (await this.market.snapshots([updated.symbol]))[updated.symbol];
+      if (snap) await this.process(updated, snap, now);
+    }
+    const [fresh] = await this.db.select().from(orders).where(eq(orders.id, updated.id));
+    return toOrderDto(fresh ?? updated);
+  }
+
   // -------------------------------------------------------------------------------------------
   // Deciding fills
   // -------------------------------------------------------------------------------------------
@@ -726,6 +818,14 @@ export class TradingEngine {
           .update(orders)
           .set({ status: "canceled", closedAt: now })
           .where(and(eq(orders.parentId, order.id), eq(orders.status, "held")));
+        await notify(tx, {
+          userId: account.userId,
+          kind: "order",
+          title: `${order.side === "buy" ? "Buy" : "Sell"} order for ${order.symbol} rejected`,
+          body: reason,
+          link: `/stocks/${encodeURIComponent(order.symbol)}`,
+          createdAt: now,
+        });
         return r ?? null;
       };
 
@@ -825,6 +925,26 @@ export class TradingEngine {
         .update(orders)
         .set({ status: "open", qty: D.qty(qty), activatedAt: now })
         .where(and(eq(orders.parentId, order.id), eq(orders.status, "held")));
+
+      const kind = {
+        market: "",
+        limit: " (limit)",
+        stop: " (stop)",
+        stop_limit: " (stop limit)",
+        trailing_stop: " (trailing stop)",
+      }[order.type];
+      await notify(tx, {
+        userId: account.userId,
+        kind: "fill",
+        title: `${order.side === "buy" ? "Bought" : "Sold"} ${fmtQty(qty)} ${order.symbol} at $${D.toFixed(fp.price, 2)}`,
+        body:
+          `${order.side === "buy" ? "Cost" : "Proceeds"} $${D.cash(amount)}${kind}.` +
+          (order.side === "sell" && !D.isZero(D.sub(next.realizedPnl, pos.realizedPnl))
+            ? ` Realised P&L $${D.cash(D.sub(next.realizedPnl, pos.realizedPnl))}.`
+            : ""),
+        link: `/stocks/${encodeURIComponent(order.symbol)}`,
+        createdAt: now,
+      });
       return filled ?? null;
     });
   }
@@ -854,8 +974,36 @@ export class TradingEngine {
         .update(orders)
         .set({ status: "expired", closedAt: now, reservedCash: "0" })
         .where(and(eq(orders.status, "open"), lte(orders.expiresAt, now)))
-        .returning({ id: orders.id });
+        .returning({
+          id: orders.id,
+          accountId: orders.accountId,
+          symbol: orders.symbol,
+          side: orders.side,
+        });
       if (expired.length) {
+        const owners = await this.db
+          .select({ id: paperAccounts.id, userId: paperAccounts.userId })
+          .from(paperAccounts)
+          .where(inArray(paperAccounts.id, [...new Set(expired.map((e) => e.accountId))]));
+        const userOf = new Map(owners.map((o) => [o.id, o.userId]));
+        await notify(
+          this.db,
+          expired.flatMap((e) => {
+            const userId = userOf.get(e.accountId);
+            return userId
+              ? [
+                  {
+                    userId,
+                    kind: "order" as const,
+                    title: `${e.side === "buy" ? "Buy" : "Sell"} order for ${e.symbol} expired`,
+                    body: "Day orders that haven't filled by 4pm ET expire.",
+                    link: `/stocks/${encodeURIComponent(e.symbol)}`,
+                    createdAt: now,
+                  },
+                ]
+              : [];
+          }),
+        );
         await this.db
           .update(orders)
           .set({ status: "canceled", closedAt: now })

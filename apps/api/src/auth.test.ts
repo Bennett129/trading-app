@@ -37,7 +37,10 @@ describe.skipIf(!url)("auth and onboarding (Postgres)", () => {
     });
     app = await buildApp(config, {
       db: database.db,
-      mailer: { sendMagicLink: async (to, link) => void sent.push({ to, url: link }) },
+      mailer: {
+        sendMagicLink: async (to, link) => void sent.push({ to, url: link }),
+        send: async () => {},
+      },
     });
   });
 

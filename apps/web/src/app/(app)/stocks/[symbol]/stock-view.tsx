@@ -3,6 +3,7 @@
 import * as Popover from "@radix-ui/react-popover";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import {
+  type Alert,
   type Asset,
   addDays,
   barsResponseSchema,
@@ -16,16 +17,26 @@ import {
 } from "@trading/shared";
 import {
   AlertTriangle,
+  BellPlus,
   CalendarRange,
   CandlestickChart,
   FlaskConical,
   LineChart,
+  TrendingUp,
 } from "lucide-react";
 import { useEffect, useId, useMemo, useState } from "react";
-import { type ChartLine, type ChartStyle, PriceChart } from "@/components/chart/price-chart";
+import { AlertsList, NewAlertForm } from "@/components/alerts/alerts-ui";
+import {
+  type ChartLine,
+  type ChartStyle,
+  type DrawnShape,
+  type DrawTool,
+  PriceChart,
+} from "@/components/chart/price-chart";
 import { ComingSoon } from "@/components/page-header";
 import { OrderTicket } from "@/components/trading/order-ticket";
 import { FillsTable, OpenOrdersTable } from "@/components/trading/tables";
+import { useAlerts, useAmendOrder, useCreateAlert, useUpdateAlert } from "@/lib/alerts";
 import { getJson } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { formatChange, formatPct, formatPrice, formatVolume, trendClass } from "@/lib/format";
@@ -70,7 +81,73 @@ export function StockView({ asset, source }: { asset: Asset; source: DataSource 
   const [style, setStyle] = useLocalStorage<ChartStyle>("chart-style", "area", ["area", "candles"]);
   const symbol = asset.symbol;
   const openOrders = useOrders("open", symbol);
-  const orderLines = useMemo(() => toChartLines(openOrders.data ?? []), [openOrders.data]);
+  const symbolAlerts = useAlerts(symbol);
+  const chartLines = useMemo(
+    () => toChartLines(openOrders.data ?? [], symbolAlerts.data ?? []),
+    [openOrders.data, symbolAlerts.data],
+  );
+  const [tool, setTool] = useState<DrawTool | null>(null);
+  const [lineMessage, setLineMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const createAlert = useCreateAlert();
+  const updateAlert = useUpdateAlert();
+  const amendOrder = useAmendOrder();
+
+  // Esc leaves a drawing tool.
+  useEffect(() => {
+    if (!tool) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setTool(null);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [tool]);
+
+  const report = (p: Promise<unknown>, ok: string) =>
+    p
+      .then(() => setLineMessage({ ok: true, text: ok }))
+      .catch((err: Error) => setLineMessage({ ok: false, text: err.message }));
+
+  const onDraw = (shape: DrawnShape) => {
+    setTool(null);
+    if (shape.kind === "price") {
+      void report(
+        createAlert.mutateAsync({ symbol, kind: "price", price: shape.price.toFixed(2) }),
+        `Alert set at $${shape.price.toFixed(2)}.`,
+      );
+    } else {
+      void report(
+        createAlert.mutateAsync({
+          symbol,
+          kind: "trendline",
+          anchors: shape.anchors.map((a) => ({ t: a.t, price: a.price.toFixed(2) })),
+        }),
+        "Trendline alert set.",
+      );
+    }
+  };
+
+  const onLineMove = (line: ChartLine, value: number) => {
+    const [kind, id, field] = line.id.split(":");
+    if (!id) return;
+    if (kind === "order") {
+      const price = value.toFixed(2);
+      void report(
+        amendOrder.mutateAsync(
+          field === "stop" ? { id, stopPrice: price } : { id, limitPrice: price },
+        ),
+        `Order moved to $${price}.`,
+      );
+    } else if (line.price != null) {
+      void report(
+        updateAlert.mutateAsync({ id, price: value.toFixed(2) }),
+        `Alert moved to $${value.toFixed(2)}.`,
+      );
+    } else if (line.anchors) {
+      const anchors = line.anchors.map((a) => ({
+        t: a.t,
+        price: Math.max(0.01, a.price + value).toFixed(2),
+      }));
+      void report(updateAlert.mutateAsync({ id, anchors }), "Trendline moved.");
+    }
+  };
 
   const snapshot = useQuery({
     queryKey: ["snapshot", symbol],
@@ -163,6 +240,7 @@ export function StockView({ asset, source }: { asset: Asset; source: DataSource 
             <div className="flex flex-wrap items-center gap-2 border-b px-3 py-2">
               <RangeTabs value={range} onChange={setRange} />
               <div className="ml-auto flex items-center gap-1">
+                <DrawTools value={tool} onChange={setTool} />
                 <StyleToggle value={style} onChange={setStyle} />
               </div>
             </div>
@@ -171,7 +249,10 @@ export function StockView({ asset, source }: { asset: Asset; source: DataSource 
                 bars={data}
                 timeframe={bars.data?.timeframe ?? "5Min"}
                 style={style}
-                lines={orderLines}
+                lines={chartLines}
+                tool={tool}
+                onDraw={onDraw}
+                onLineMove={onLineMove}
                 className={cn(
                   "h-[min(60vh,440px)] min-h-72 transition-opacity",
                   bars.isFetching && "opacity-70",
@@ -186,6 +267,20 @@ export function StockView({ asset, source }: { asset: Asset; source: DataSource 
                 <Overlay>No trading data for this range.</Overlay>
               ) : null}
             </div>
+            <div className="flex flex-wrap items-center gap-x-3 border-t px-3 py-1.5 text-xs text-muted">
+              <span>Drag a solid or dashed line to move your order or alert.</span>
+              {lineMessage && (
+                <span role="status" className={lineMessage.ok ? "text-up" : "text-down"}>
+                  {lineMessage.text}
+                </span>
+              )}
+            </div>
+          </section>
+
+          <section aria-label={`${symbol} alerts`} className="rounded-xl border bg-surface">
+            <h2 className="border-b px-4 py-3 text-sm font-semibold">Price alerts</h2>
+            <NewAlertForm symbol={symbol} lastPrice={snap?.price ?? null} />
+            <AlertsList alerts={symbolAlerts.data ?? []} showSymbol={false} />
           </section>
 
           <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-(--border) text-sm sm:grid-cols-3 2xl:grid-cols-6">
@@ -213,7 +308,6 @@ export function StockView({ asset, source }: { asset: Asset; source: DataSource 
       <ComingSoon
         phase="Coming next on this page"
         items={[
-          "Alert, stop and trend lines drawn on the chart (phase 5)",
           "Earnings, dividend, insider and analyst markers (phase 6)",
           "Auto support/resistance and company data panels (phase 6)",
         ]}
@@ -452,26 +546,87 @@ function SymbolActivity({ symbol }: { symbol: string }) {
   );
 }
 
-/** Working orders as chart lines: stops in the loss colour, profit-taking sells in the gain colour. */
-function toChartLines(orders: Order[]): ChartLine[] {
+/** Working orders and alerts as chart lines. Order lines move the order; alert lines move the alert. */
+function toChartLines(orders: Order[], alerts: Alert[]): ChartLine[] {
   const lines: ChartLine[] = [];
   for (const o of orders) {
-    if (o.status !== "open") continue;
+    if (o.status !== "open" && o.status !== "held") continue;
     const side = o.side === "buy" ? "Buy" : "Sell";
+    const waiting = o.status === "held" ? " (after entry)" : "";
     if (o.stopPrice) {
       lines.push({
+        id: `order:${o.id}:stop`,
         price: Number(o.stopPrice),
-        label: `${side} ${o.type === "trailing_stop" ? "trail" : "stop"}`,
+        label: `${side} ${o.type === "trailing_stop" ? "trail" : "stop"}${waiting}`,
         tone: o.side === "sell" ? "down" : "neutral",
+        // Trailing stops move with the price, not by hand.
+        draggable: o.type !== "trailing_stop",
       });
     }
-    if (o.limitPrice && o.type === "limit") {
+    if (o.limitPrice && (o.type === "limit" || o.type === "stop_limit")) {
       lines.push({
+        id: `order:${o.id}:limit`,
         price: Number(o.limitPrice),
-        label: `${side} limit`,
+        label: `${side} limit${waiting}`,
         tone: o.side === "sell" ? "up" : "neutral",
+        draggable: true,
+      });
+    }
+  }
+  for (const a of alerts) {
+    if (a.status !== "active") continue;
+    const label = `Alert ${a.direction}${a.trigger === "close" ? " (close)" : ""}`;
+    if (a.kind === "price" && a.price) {
+      lines.push({
+        id: `alert:${a.id}`,
+        price: Number(a.price),
+        label,
+        tone: "accent",
+        draggable: true,
+      });
+    } else if (a.anchors) {
+      lines.push({
+        id: `alert:${a.id}`,
+        anchors: a.anchors.map((p) => ({ t: p.t, price: Number(p.price) })),
+        label,
+        tone: "accent",
+        draggable: true,
       });
     }
   }
   return lines;
+}
+
+function DrawTools({
+  value,
+  onChange,
+}: {
+  value: DrawTool | null;
+  onChange: (t: DrawTool | null) => void;
+}) {
+  const tools: { id: DrawTool; label: string; Icon: typeof BellPlus }[] = [
+    { id: "alert", label: "Alert line: click a price on the chart", Icon: BellPlus },
+    { id: "trendline", label: "Trendline alert: click two points", Icon: TrendingUp },
+  ];
+  return (
+    <fieldset className="flex rounded-md border p-0.5">
+      <legend className="sr-only">Drawing tools</legend>
+      {tools.map(({ id, label, Icon }) => (
+        <button
+          key={id}
+          type="button"
+          aria-pressed={value === id}
+          title={label}
+          onClick={() => onChange(value === id ? null : id)}
+          className={cn(
+            "grid size-7 place-items-center rounded",
+            value === id ? "bg-accent/15 text-accent" : "text-muted hover:text-text",
+          )}
+        >
+          <Icon className="size-4" aria-hidden />
+          <span className="sr-only">{label}</span>
+        </button>
+      ))}
+    </fieldset>
+  );
 }

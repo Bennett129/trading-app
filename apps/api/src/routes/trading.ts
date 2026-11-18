@@ -55,6 +55,11 @@ export async function tradingRoutes(
     return reply.code(201).send(order);
   });
 
+  app.patch("/api/me/orders/:id", async (req) => {
+    const { id } = z.object({ id: z.uuid() }).parse(req.params);
+    return engine.amend(req.user.id, id, req.body as never);
+  });
+
   app.delete("/api/me/orders/:id", async (req) => {
     const { id } = z.object({ id: z.uuid() }).parse(req.params);
     return engine.cancel(req.user.id, id);
