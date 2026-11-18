@@ -91,7 +91,7 @@ export class AlpacaProvider implements MarketDataProvider {
       .filter((a) => a.status === "active" && LISTED.has(a.exchange))
       .map((a) => ({
         symbol: a.symbol,
-        name: a.name,
+        name: cleanName(a.name),
         exchange: a.exchange,
         tradable: a.tradable,
         fractionable: a.fractionable,
@@ -186,4 +186,12 @@ export class AlpacaProvider implements MarketDataProvider {
       live: true,
     };
   }
+}
+
+/** "Apple Inc. Common Stock" → "Apple Inc."; keeps share-class info like "Class A". */
+export function cleanName(name: string): string {
+  return name
+    .replace(/\s+(Common Stock|Ordinary Shares|Common Shares|Shares of Beneficial Interest)$/i, "")
+    .replace(/\s+(American Depositary Shares?|ADS)\b.*$/i, " ADR")
+    .trim();
 }

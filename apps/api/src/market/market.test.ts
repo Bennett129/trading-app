@@ -1,4 +1,4 @@
-import { barsResponseSchema, nyParts, snapshotsResponseSchema } from "@trading/shared";
+import { type Asset, barsResponseSchema, nyParts, snapshotsResponseSchema } from "@trading/shared";
 import { describe, expect, it } from "vitest";
 import { buildApp } from "../app.js";
 import { loadConfig } from "../config.js";
@@ -191,5 +191,41 @@ describe("market routes", async () => {
     expect(Object.keys(snaps.snapshots).sort()).toEqual(["AAPL", "MSFT"]);
     const search = (await app.inject({ url: "/api/market/search?q=nvid" })).json();
     expect(search.results[0].symbol).toBe("NVDA");
+  });
+});
+
+describe("asset names", async () => {
+  const { cleanName } = await import("./alpaca.js");
+  it("drops listing boilerplate", () => {
+    expect(cleanName("Apple Inc. Common Stock")).toBe("Apple Inc.");
+    expect(cleanName("Alphabet Inc. Class A Common Stock")).toBe("Alphabet Inc. Class A");
+    expect(
+      cleanName("Taiwan Semiconductor Manufacturing Company Ltd. American Depositary Shares"),
+    ).toBe("Taiwan Semiconductor Manufacturing Company Ltd. ADR");
+    expect(cleanName("SPDR S&P 500 ETF Trust")).toBe("SPDR S&P 500 ETF Trust");
+  });
+});
+
+describe("search ranking", () => {
+  const assets = [
+    ["APP", "AppLovin Corporation"],
+    ["APPC", "Appcoin Holdings"],
+    ["APPF", "AppFolio Inc."],
+    ["APPN", "Appian Corporation"],
+    ["APPS", "Digital Turbine"],
+    ["AAPL", "Apple Inc."],
+    ["AA", "Alcoa Corporation"],
+  ].map(
+    ([symbol, name]) =>
+      ({ symbol, name, exchange: "NASDAQ", tradable: true, fractionable: true }) as Asset,
+  );
+  const provider = new SampleProvider(clock);
+  provider.assets = async () => assets;
+  const market = new MarketService(provider, clock);
+
+  it("puts popular companies above obscure ticker prefixes, but exact tickers first", async () => {
+    expect((await market.search("app")).map((r) => r.symbol).slice(0, 2)).toEqual(["APP", "AAPL"]);
+    expect((await market.search("aa"))[0]?.symbol).toBe("AA");
+    expect((await market.search("apple"))[0]?.symbol).toBe("AAPL");
   });
 });

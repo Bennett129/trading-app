@@ -28,7 +28,9 @@ const POPULAR =
 const POPULAR_RANK = new Map(POPULAR.map((s, i) => [s, i]));
 const popularity = (a: Asset) => {
   const rank = POPULAR_RANK.get(a.symbol);
-  return rank == null ? 0 : 60 - rank;
+  // Large enough that "app" puts Apple (name match, 300) above obscure ticker prefixes (≤599),
+  // but an exact ticker match (1000) still wins.
+  return rank == null ? 0 : 400 - rank * 5;
 };
 
 const barsTtl = (tf: Timeframe) =>
