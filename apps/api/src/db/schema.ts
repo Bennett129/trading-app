@@ -3,6 +3,7 @@ import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import {
   boolean,
   index,
+  integer,
   jsonb,
   numeric,
   pgEnum,
@@ -356,3 +357,42 @@ export const notifications = pgTable(
   },
   (t) => [index("notifications_user_created_idx").on(t.userId, t.createdAt)],
 );
+
+// --- Watchlists and dashboard ----------------------------------------------------------
+
+export const watchlists = pgTable(
+  "watchlists",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    position: integer("position").notNull().default(0),
+    createdAt: createdAt(),
+  },
+  (t) => [index("watchlists_user_idx").on(t.userId, t.position)],
+);
+
+export const watchlistItems = pgTable(
+  "watchlist_items",
+  {
+    watchlistId: uuid("watchlist_id")
+      .notNull()
+      .references(() => watchlists.id, { onDelete: "cascade" }),
+    symbol: text("symbol").notNull(),
+    position: integer("position").notNull().default(0),
+    addedAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.watchlistId, t.symbol] })],
+);
+
+/** One dashboard per user: widget instances plus a grid layout per breakpoint. */
+export const dashboards = pgTable("dashboards", {
+  userId: text("user_id")
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  widgets: jsonb("widgets").notNull(),
+  layouts: jsonb("layouts").notNull(),
+  updatedAt: updatedAt(),
+});

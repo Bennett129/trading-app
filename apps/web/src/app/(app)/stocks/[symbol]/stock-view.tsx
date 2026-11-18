@@ -34,6 +34,7 @@ import {
   type DrawTool,
   PriceChart,
 } from "@/components/chart/price-chart";
+import { WatchButton } from "@/components/dashboard/watch-button";
 import { BetweenPanel } from "@/components/intel/between-panel";
 import {
   buildMarkers,
@@ -250,6 +251,7 @@ export function StockView({ asset, source }: { asset: Asset; source: DataSource 
             <span className="rounded border px-1.5 py-0.5 text-[0.7rem] text-muted">
               {asset.exchange}
             </span>
+            <WatchButton symbol={symbol} />
           </div>
           <p className="truncate text-sm text-muted">{asset.name}</p>
         </div>

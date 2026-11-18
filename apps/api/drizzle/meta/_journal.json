@@ -29,6 +29,13 @@
       "when": 1795020604170,
       "tag": "0003_alerts_notifications",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1795029190106,
+      "tag": "0004_dashboard_watchlists",
+      "breakpoints": true
     }
   ]
 }

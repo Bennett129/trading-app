@@ -85,5 +85,9 @@ database), e.g. `TEST_DATABASE_URL=postgres://trading:trading@localhost:5432/tra
   dividends and splits, analyst up/downgrades, insider buys/sells, auto support/resistance, a
   trend channel and analyst price targets; Stats/Analysts/Insiders/Events panels; a "Between"
   summary (return, drawdown, high/low, events) for the range on screen.
+- **Phase 7:** dashboard with a drag-and-drop, resizable widget grid saved per user (keyboard
+  move/resize too): watchlists with sparklines, shortcuts, portfolio performance, trending
+  movers, heatmap, upcoming events, insider and analyst feed, positions and orders, market
+  pulse, news and active alerts. Watchlists can be managed from the dashboard or the stock page.
 
 > Simulated trading for education. Market data © its providers; not investment advice.

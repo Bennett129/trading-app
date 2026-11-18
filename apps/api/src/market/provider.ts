@@ -1,4 +1,13 @@
-import type { Asset, Bar, DataSource, MarketStatus, Snapshot, Timeframe } from "@trading/shared";
+import type {
+  Asset,
+  Bar,
+  DataSource,
+  MarketStatus,
+  Movers,
+  NewsItem,
+  Snapshot,
+  Timeframe,
+} from "@trading/shared";
 
 /**
  * Everything the app needs from a market-data vendor. Alpaca is the real implementation; the
@@ -16,6 +25,10 @@ export interface MarketDataProvider {
   marketStatus(now?: Date): Promise<MarketStatus>;
   /** Splits and cash dividends with an ex-date in [start, end] (YYYY-MM-DD). */
   corporateActions(symbols: string[], start: string, end: string): Promise<CorporateAction[]>;
+  /** Today's top gainers, losers and most active by volume. */
+  movers(top: number): Promise<Omit<Movers, "source">>;
+  /** Latest headlines, newest first; all symbols when `symbols` is empty. */
+  news(symbols: string[], limit: number): Promise<NewsItem[]>;
 }
 
 export type CorporateAction =

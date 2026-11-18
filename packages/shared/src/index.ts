@@ -1,6 +1,7 @@
 export * from "./account";
 export * from "./alerts";
 export * from "./bars";
+export * from "./dashboard";
 export * from "./intel";
 export * from "./market";
 export * from "./orders";

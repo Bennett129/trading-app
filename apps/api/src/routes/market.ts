@@ -81,5 +81,26 @@ export async function marketRoutes(
         return { source: market.source, snapshots: await market.snapshots(list) };
       },
     );
+
+    const symbolList = (raw: unknown, max: number) =>
+      String(raw ?? "")
+        .split(",")
+        .map(normalizeSymbol)
+        .filter((s) => SYMBOL_RE.test(s))
+        .slice(0, max);
+
+    authed.get("/api/market/movers", () => market.movers());
+
+    authed.get("/api/market/news", async (req) => {
+      const q = req.query as { symbols?: string; limit?: string };
+      const limit = Math.min(50, Math.max(1, Number(q.limit) || 20));
+      return { news: await market.news(symbolList(q.symbols, 30), limit) };
+    });
+
+    authed.get("/api/market/sparklines", async (req) => ({
+      sparklines: await market.sparklines(
+        symbolList((req.query as { symbols?: string }).symbols, MAX_SNAPSHOT_SYMBOLS),
+      ),
+    }));
   });
 }

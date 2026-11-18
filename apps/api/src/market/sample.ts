@@ -6,6 +6,8 @@ import {
   HISTORY_START,
   isWeekend,
   type MarketStatus,
+  type Movers,
+  type NewsItem,
   nyParts,
   nyTime,
   type Snapshot,
@@ -263,6 +265,36 @@ export class SampleProvider implements MarketDataProvider {
       };
     }
     return out;
+  }
+
+  async movers(top: number): Promise<Omit<Movers, "source">> {
+    const snaps = Object.values(await this.snapshots(UNIVERSE.map(([s]) => s)));
+    const ranked = snaps
+      .filter((s) => s.change != null && s.changePct != null)
+      .map((s) => ({
+        symbol: s.symbol,
+        price: s.price,
+        change: s.change as number,
+        changePct: s.changePct as number,
+      }))
+      .sort((a, b) => b.changePct - a.changePct);
+    return {
+      gainers: ranked.filter((r) => r.changePct > 0).slice(0, top),
+      losers: ranked
+        .filter((r) => r.changePct < 0)
+        .reverse()
+        .slice(0, top),
+      mostActive: snaps
+        .sort((a, b) => (b.volume ?? 0) - (a.volume ?? 0))
+        .slice(0, top)
+        .map((s) => ({ symbol: s.symbol, volume: s.volume ?? 0 })),
+      updatedAt: this.clock().toISOString(),
+    };
+  }
+
+  /** No sample headlines: synthetic news would be misleading. */
+  async news(): Promise<NewsItem[]> {
+    return [];
   }
 
   /** Sample data has no splits or dividends. */

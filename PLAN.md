@@ -354,7 +354,7 @@ The Alpaca implementation comes first. The provider is chosen per request (share
 | 4 ✅ | Engine v2: stop, stop-limit, trailing, bracket/OCO, corporate actions |
 | 5 ✅ | Action lines + alert engine + notifications (in-app, email) + Alerts page |
 | 6 ✅ | market-intel integration: data layers, side panels, auto S/R |
-| 7 | Dashboard + widgets |
+| 7 ✅ | Dashboard + widgets |
 | 8 | Calendar (three views) |
 | 9 | Screener |
 | 10 | Bar replay, bring-your-own-key, web push, polish |

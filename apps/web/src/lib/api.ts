@@ -36,7 +36,7 @@ export async function getJson<S extends z.ZodType>(
 
 /** POST/DELETE with JSON. Errors carry the API's `message` when it sends one (e.g. order rejections). */
 export async function sendJson<S extends z.ZodType>(
-  method: "POST" | "PATCH" | "DELETE",
+  method: "POST" | "PUT" | "PATCH" | "DELETE",
   path: string,
   body: unknown,
   schema: S,

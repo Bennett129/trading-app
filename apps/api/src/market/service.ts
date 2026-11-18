@@ -5,6 +5,8 @@ import {
   type BarsQuery,
   type BarsResponse,
   type MarketStatus,
+  type Movers,
+  type NewsItem,
   nyParts,
   nyTime,
   rankSymbols,
@@ -115,6 +117,46 @@ export class MarketService {
 
     if (lastSessionOnly && bars.length) bars = lastSession(bars);
     return { symbol, range: query.range, timeframe, source: this.source, bars };
+  }
+
+  async movers(): Promise<Movers> {
+    const m = await this.cache.getOrLoad("movers", 2 * MIN, () => this.provider.movers(50));
+    // The raw lists are dominated by warrants and sub-dollar stocks: keep listed names ≥ $2.
+    const assets = await this.assets();
+    // Five-letter Nasdaq symbols ending in W, U or R are warrants, units and rights.
+    const derivative = (s: string) => s.length === 5 && /[WUR]$/.test(s);
+    const keep = (r: { symbol: string; price: number }) =>
+      r.price >= 2 && assets.has(r.symbol) && !derivative(r.symbol);
+    return {
+      gainers: m.gainers.filter(keep).slice(0, 10),
+      losers: m.losers.filter(keep).slice(0, 10),
+      mostActive: m.mostActive.filter((r) => assets.has(r.symbol)).slice(0, 10),
+      updatedAt: m.updatedAt,
+      source: this.source,
+    };
+  }
+
+  async news(symbols: string[], limit = 20): Promise<NewsItem[]> {
+    const key = `news:${[...symbols].sort().join(",")}:${limit}`;
+    return this.cache.getOrLoad(key, 5 * MIN, () => this.provider.news(symbols, limit));
+  }
+
+  /** Last-session closes per symbol, thinned to at most `points` values. */
+  async sparklines(symbols: string[], points = 40): Promise<Record<string, number[]>> {
+    const out: Record<string, number[]> = {};
+    await Promise.all(
+      symbols.map(async (s) => {
+        try {
+          const { bars } = await this.bars(s, { range: "1D" } as BarsQuery);
+          const step = Math.max(1, Math.ceil(bars.length / points));
+          const closes = bars.filter((_, i) => i % step === 0 || i === bars.length - 1);
+          out[s] = closes.map((b) => b.c);
+        } catch {
+          // one bad symbol shouldn't sink the rest
+        }
+      }),
+    );
+    return out;
   }
 
   async search(query: string, limit = 5): Promise<SearchResult[]> {

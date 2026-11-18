@@ -3,6 +3,8 @@ import {
   type Bar,
   type MarketSession,
   type MarketStatus,
+  type Movers,
+  type NewsItem,
   nyParts,
   nyTime,
   type Snapshot,
@@ -154,6 +156,62 @@ export class AlpacaProvider implements MarketDataProvider {
       };
     }
     return out;
+  }
+
+  async movers(top: number): Promise<Omit<Movers, "source">> {
+    type Row = { symbol: string; price: number; change: number; percent_change: number };
+    const [m, a] = await Promise.all([
+      this.get<{ gainers: Row[]; losers: Row[]; last_updated?: string }>(
+        DATA_URL,
+        "/v1beta1/screener/stocks/movers",
+        { top: String(top) },
+      ),
+      this.get<{ most_actives: { symbol: string; volume: number }[]; last_updated?: string }>(
+        DATA_URL,
+        "/v1beta1/screener/stocks/most-actives",
+        { by: "volume", top: String(top) },
+      ),
+    ]);
+    const map = (r: Row) => ({
+      symbol: r.symbol,
+      price: r.price,
+      change: r.change,
+      changePct: r.percent_change / 100,
+    });
+    return {
+      gainers: (m.gainers ?? []).map(map),
+      losers: (m.losers ?? []).map(map),
+      mostActive: (a.most_actives ?? []).map((r) => ({ symbol: r.symbol, volume: r.volume })),
+      updatedAt: m.last_updated ?? null,
+    };
+  }
+
+  async news(symbols: string[], limit: number): Promise<NewsItem[]> {
+    type Row = {
+      id: number;
+      headline: string;
+      summary: string;
+      url: string;
+      source: string;
+      symbols: string[];
+      created_at: string;
+      images?: { size: string; url: string }[];
+    };
+    const res = await this.get<{ news: Row[] }>(DATA_URL, "/v1beta1/news", {
+      limit: String(Math.min(50, limit)),
+      sort: "desc",
+      ...(symbols.length ? { symbols: symbols.join(",") } : {}),
+    });
+    return (res.news ?? []).map((n) => ({
+      id: String(n.id),
+      headline: n.headline,
+      summary: n.summary ?? "",
+      url: n.url,
+      source: n.source,
+      symbols: n.symbols ?? [],
+      createdAt: n.created_at,
+      image: n.images?.find((i) => i.size === "thumb")?.url ?? null,
+    }));
   }
 
   corporateActions(symbols: string[], start: string, end: string) {
