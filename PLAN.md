@@ -347,7 +347,7 @@ The Alpaca implementation comes first. The provider is chosen per request (share
 ## 7. Phases
 | Phase | Deliverable |
 |---|---|
-| 0 | Monorepo, docker-compose, CI, app shell (sidebar, top bar, theme, font size) |
+| 0 ✅ | Monorepo, docker-compose, CI, app shell (sidebar, top bar, theme, font size) |
 | 1 | Magic-link auth (Better Auth + Resend), onboarding with starting balance |
 | 2 | Market data gateway + symbol search + stock page chart with ranges |
 | 3 | **Engine v1:** market/limit orders, ledger, positions, Portfolio page, equity snapshots |

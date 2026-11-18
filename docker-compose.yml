@@ -1,0 +1,30 @@
+# Local infrastructure. Run the apps themselves with `pnpm dev`.
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: trading
+      POSTGRES_PASSWORD: trading
+      POSTGRES_DB: trading
+    ports: ["5432:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U trading"]
+      interval: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    ports: ["6379:6379"]
+
+  # The market-intel service lives in its own repo, cloned next to this one.
+  market-intel:
+    build: ../market-intel
+    env_file: ../market-intel/.env
+    ports: ["8001:8001"]
+    volumes: [mi-data:/data]
+    profiles: [intel]
+
+volumes:
+  pgdata:
+  mi-data:
