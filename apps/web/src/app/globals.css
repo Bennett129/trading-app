@@ -1,0 +1,147 @@
+@import "tailwindcss";
+
+/* Dark mode is the `.dark` class set by next-themes. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ---- Design tokens --------------------------------------------------------------------- */
+:root {
+  --bg: #f6f7f9;
+  --surface: #ffffff;
+  --surface-2: #f0f2f5;
+  --border: #e2e5ea;
+  --text: #0f172a;
+  --muted: #64748b;
+  --ring: color-mix(in oklab, var(--accent) 45%, transparent);
+
+  --accent: #6366f1;
+  --accent-fg: #ffffff;
+
+  --up: #16a34a;
+  --down: #dc2626;
+
+  --pad: 1rem; /* density-driven spacing */
+  --row: 2.5rem;
+  color-scheme: light;
+}
+
+.dark {
+  --bg: #0a0d13;
+  --surface: #10141c;
+  --surface-2: #171c26;
+  --border: #242b38;
+  --text: #e6e9ef;
+  --muted: #8b95a7;
+  --up: #22c55e;
+  --down: #f87171;
+  color-scheme: dark;
+}
+
+/* Accent */
+[data-accent="indigo"] {
+  --accent: #6366f1;
+}
+[data-accent="emerald"] {
+  --accent: #10b981;
+}
+[data-accent="amber"] {
+  --accent: #f59e0b;
+  --accent-fg: #1c1917;
+}
+[data-accent="rose"] {
+  --accent: #f43f5e;
+}
+[data-accent="sky"] {
+  --accent: #0ea5e9;
+}
+
+/* Price-direction palettes. blue-orange is safe for red-green colour blindness. */
+[data-palette="blue-orange"] {
+  --up: #2563eb;
+  --down: #ea580c;
+}
+.dark[data-palette="blue-orange"] {
+  --up: #60a5fa;
+  --down: #fb923c;
+}
+[data-palette="mono"] {
+  --up: var(--text);
+  --down: var(--muted);
+}
+
+/* Font scale: everything is in rem, so this scales the whole UI. */
+html[data-font="sm"] {
+  font-size: 87.5%;
+}
+html[data-font="md"] {
+  font-size: 100%;
+}
+html[data-font="lg"] {
+  font-size: 112.5%;
+}
+html[data-font="xl"] {
+  font-size: 125%;
+}
+
+/* Density */
+[data-density="compact"] {
+  --pad: 0.625rem;
+  --row: 2rem;
+}
+
+/* Reduced motion: the user setting or the OS preference. */
+[data-reduced-motion="true"] *,
+[data-reduced-motion="true"] *::before,
+[data-reduced-motion="true"] *::after {
+  animation-duration: 0.001ms !important;
+  transition-duration: 0.001ms !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    transition-duration: 0.001ms !important;
+  }
+}
+
+/* Expose tokens to Tailwind: bg-surface, text-muted, border-border, text-up, … */
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-border: var(--border);
+  --color-text: var(--text);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-accent-fg: var(--accent-fg);
+  --color-up: var(--up);
+  --color-down: var(--down);
+  --color-ring: var(--ring);
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-mono-face), ui-monospace, monospace;
+}
+
+@layer base {
+  html,
+  body {
+    height: 100%;
+  }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  * {
+    border-color: var(--border);
+  }
+}
+
+/* Tabular numbers for anything price-like. */
+@utility num {
+  font-variant-numeric: tabular-nums;
+}
