@@ -59,7 +59,11 @@ export class MarketService {
   }
 
   async status(): Promise<MarketStatus> {
-    return this.cache.getOrLoad("status", 30_000, () => this.provider.marketStatus(this.clock()));
+    // Keyed by the (injectable) clock as well as expiring, so simulated time never reads stale state.
+    const bucket = Math.floor(this.clock().getTime() / 30_000);
+    return this.cache.getOrLoad(`status:${bucket}`, 30_000, () =>
+      this.provider.marketStatus(this.clock()),
+    );
   }
 
   async snapshots(symbols: string[]): Promise<Record<string, Snapshot>> {
@@ -68,8 +72,9 @@ export class MarketService {
     // Cache per symbol so overlapping requests (search, watchlists, header) share results.
     const out: Record<string, Snapshot> = {};
     const missing: string[] = [];
+    const bucket = Math.floor(this.clock().getTime() / 5_000);
     for (const s of unique) {
-      const hit = this.peek<Snapshot | null>(`snap:${s}`);
+      const hit = this.peek<Snapshot | null>(`snap:${s}:${bucket}`);
       if (hit === undefined) missing.push(s);
       else if (hit) out[s] = hit;
     }
@@ -77,7 +82,7 @@ export class MarketService {
       const fresh = await this.provider.snapshots(missing);
       for (const s of missing) {
         const snap = fresh[s] ?? null;
-        this.remember(`snap:${s}`, snap, 5_000);
+        this.remember(`snap:${s}:${bucket}`, snap, 5_000);
         if (snap) out[s] = snap;
       }
     }

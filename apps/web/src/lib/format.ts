@@ -34,3 +34,10 @@ export function formatVolume(n: number | null | undefined): string {
 /** Tailwind text colour for a signed value. */
 export const trendClass = (n: number | null | undefined) =>
   n == null || n === 0 ? "text-muted" : n > 0 ? "text-up" : "text-down";
+
+/** Signed dollars: +$1,234.56 / −$12.00 / $0.00. */
+export function formatSignedUsd(n: number | null | undefined): string {
+  if (n == null || !Number.isFinite(n)) return "—";
+  const s = Math.abs(n).toLocaleString("en-US", { style: "currency", currency: "USD" });
+  return n > 0.004 ? `+${s}` : n < -0.004 ? `−${s}` : s;
+}

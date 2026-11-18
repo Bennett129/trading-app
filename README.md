@@ -60,5 +60,9 @@ database), e.g. `TEST_DATABASE_URL=postgres://trading:trading@localhost:5432/tra
 - **Phase 2:** market data behind a provider interface (Alpaca, or labelled synthetic sample
   data when no keys are set), top-bar search with live prices, and the stock page chart
   (1D/1W/1M/6M/1Y/All/custom, line or candles, volume, Eastern time axis).
+- **Phase 3:** paper-trading engine: market and limit orders (shares or dollars, fractional),
+  buying-power reservations, fills at bid/ask with 1-minute-bar reconciliation, day/GTC expiry,
+  positions with average cost and realised P&L, an exact decimal ledger, equity snapshots, the
+  order ticket and the Portfolio page.
 
 > Simulated trading for education. Market data © its providers; not investment advice.

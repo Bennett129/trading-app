@@ -31,8 +31,13 @@ const envSchema = z.object({
 export type Config = z.infer<typeof envSchema>;
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
-  // Treat empty strings (`KEY=` in .env) as unset.
-  const cleaned = Object.fromEntries(Object.entries(env).filter(([, v]) => v !== ""));
+  // Trim (Windows editors can leave a carriage return on .env lines); empty values are unset.
+  const cleaned = Object.fromEntries(
+    Object.entries(env)
+      .map(([k, v]) => [k, v?.trim()] as const)
+      .filter(([, v]) => v !== "" && v !== undefined),
+  );
+
   const parsed = envSchema.safeParse(cleaned);
   const issues = parsed.success
     ? []

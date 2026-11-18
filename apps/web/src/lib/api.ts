@@ -25,3 +25,27 @@ export async function getJson<S extends z.ZodType>(
   }
   return schema.parse(await res.json());
 }
+
+/** POST/DELETE with JSON. Errors carry the API's `message` when it sends one (e.g. order rejections). */
+export async function sendJson<S extends z.ZodType>(
+  method: "POST" | "DELETE",
+  path: string,
+  body: unknown,
+  schema: S,
+): Promise<z.infer<S>> {
+  const res = await fetch(path, {
+    method,
+    headers: body === undefined ? undefined : { "content-type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  if (res.status === 401 && typeof window !== "undefined") {
+    window.location.assign(`/sign-in?next=${encodeURIComponent(window.location.pathname)}`);
+  }
+  if (!res.ok) {
+    const data = (await res.json().catch(() => ({}))) as { error?: string; message?: string };
+    const err = new ApiError(res.status, data.error ?? "request_failed");
+    if (data.message) err.message = data.message;
+    throw err;
+  }
+  return schema.parse(await res.json());
+}

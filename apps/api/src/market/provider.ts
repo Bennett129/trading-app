@@ -20,6 +20,8 @@ export class ProviderError extends Error {
   constructor(
     message: string,
     readonly status: number,
+    /** Upstream HTTP status, when the vendor answered. */
+    readonly upstreamStatus?: number,
   ) {
     super(message);
   }

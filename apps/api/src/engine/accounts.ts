@@ -1,7 +1,7 @@
 import type { PaperAccount } from "@trading/shared";
 import { and, eq } from "drizzle-orm";
 import type { Db } from "../db/client.js";
-import { ledgerEntries, paperAccounts } from "../db/schema.js";
+import { equitySnapshots, ledgerEntries, orders, paperAccounts } from "../db/schema.js";
 
 export class AccountConflictError extends Error {}
 export class NoActiveAccountError extends Error {}
@@ -43,6 +43,14 @@ async function open(tx: Tx, userId: string, startingBalance: number, note: strin
     .returning();
   if (!account) throw new Error("insert returned no row");
   await tx.insert(ledgerEntries).values({ accountId: account.id, kind: "deposit", amount, note });
+  // First point of the equity curve.
+  await tx.insert(equitySnapshots).values({
+    accountId: account.id,
+    at: account.createdAt,
+    kind: "close",
+    equity: amount,
+    cash: amount,
+  });
   return account;
 }
 
@@ -70,6 +78,11 @@ export async function resetAccount(db: Db, userId: string, startingBalance: numb
         .where(and(eq(paperAccounts.userId, userId), eq(paperAccounts.status, "active")))
         .for("update");
       if (!current) throw new NoActiveAccountError();
+      // Open orders belong to the old account: cancel them so they never fill.
+      await tx
+        .update(orders)
+        .set({ status: "canceled", closedAt: new Date(), reservedCash: "0" })
+        .where(and(eq(orders.accountId, current.id), eq(orders.status, "open")));
       await tx
         .update(paperAccounts)
         .set({ status: "archived", archivedAt: new Date() })

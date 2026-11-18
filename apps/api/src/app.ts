@@ -4,13 +4,16 @@ import Fastify, { type FastifyInstance } from "fastify";
 import { createAuth } from "./auth.js";
 import type { Config } from "./config.js";
 import type { Db } from "./db/client.js";
+import { TradingEngine } from "./engine/trading.js";
 import { AlpacaProvider } from "./market/alpaca.js";
+import { ProviderError } from "./market/provider.js";
 import { SampleProvider } from "./market/sample.js";
 import { MarketService } from "./market/service.js";
 import { createMailer, type Mailer } from "./notify/email.js";
 import { authRoutes, requireUser } from "./routes/auth.js";
 import { marketRoutes } from "./routes/market.js";
 import { meRoutes } from "./routes/me.js";
+import { tradingRoutes } from "./routes/trading.js";
 
 const VERSION = "0.0.0";
 
@@ -19,6 +22,9 @@ export interface AppDeps {
   db?: Db;
   mailer?: Mailer;
   market?: MarketService;
+  /** Start the background order processor (off in tests, which call engine.tick() directly). */
+  runEngine?: boolean;
+  clock?: () => Date;
 }
 
 /** Alpaca when keys are configured, otherwise clearly labelled sample data. */
@@ -53,7 +59,24 @@ export async function buildApp(config: Config, deps: AppDeps = {}): Promise<Fast
 
   await app.register(cors, { origin: config.WEB_ORIGIN, credentials: true });
 
-  const market = deps.market ?? createMarket(config);
+  let market = deps.market ?? createMarket(config);
+  if (!deps.market && market.source === "alpaca") {
+    // Fail loudly but keep the app usable: bad keys fall back to labelled sample data.
+    try {
+      await market.provider.marketStatus();
+    } catch (err) {
+      const upstream = err instanceof ProviderError ? err.upstreamStatus : undefined;
+      if (upstream === 401 || upstream === 403) {
+        app.log.error(
+          "Alpaca rejected ALPACA_KEY_ID/ALPACA_SECRET_KEY (HTTP %d). Falling back to SAMPLE data. Regenerate the key pair and copy both values.",
+          upstream,
+        );
+        market = new MarketService(new SampleProvider());
+      } else {
+        app.log.warn({ err }, "Alpaca check failed; continuing (may be a network blip)");
+      }
+    }
+  }
 
   app.get("/health", async (): Promise<Health> => {
     const configured = (...values: (string | undefined)[]) =>
@@ -76,6 +99,13 @@ export async function buildApp(config: Config, deps: AppDeps = {}): Promise<Fast
     await app.register(authRoutes, { auth, origin: config.WEB_ORIGIN });
     await app.register(meRoutes, { auth, db: deps.db });
     await app.register(marketRoutes, { market, requireUser: requireUser(auth) });
+    const engine = new TradingEngine(deps.db, market, deps.clock, app.log);
+    app.decorate("engine", engine);
+    await app.register(tradingRoutes, { engine, requireUser: requireUser(auth) });
+    if (deps.runEngine) {
+      engine.start();
+      app.addHook("onClose", async () => engine.stop());
+    }
   } else {
     if (config.NODE_ENV === "production") throw new Error("DATABASE_URL is required in production");
     app.log.warn("DATABASE_URL not set: sign-in is disabled and market routes are unauthenticated");
@@ -83,8 +113,17 @@ export async function buildApp(config: Config, deps: AppDeps = {}): Promise<Fast
   }
 
   if (market.source === "sample") {
-    app.log.warn("ALPACA keys not set: serving SAMPLE market data (synthetic prices)");
+    app.log.warn(
+      "Serving SAMPLE market data (synthetic prices); set valid ALPACA keys for real data",
+    );
   }
 
   return app;
+}
+
+declare module "fastify" {
+  interface FastifyInstance {
+    /** Present when a database is configured. */
+    engine?: TradingEngine;
+  }
 }

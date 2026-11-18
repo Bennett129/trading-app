@@ -4,7 +4,7 @@ import { createDb } from "./db/client.js";
 
 const config = loadConfig();
 const database = config.DATABASE_URL ? createDb(config.DATABASE_URL) : null;
-const app = await buildApp(config, { db: database?.db });
+const app = await buildApp(config, { db: database?.db, runEngine: true });
 
 const shutdown = async (signal: string) => {
   app.log.info({ signal }, "shutting down");

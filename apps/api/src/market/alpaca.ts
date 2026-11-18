@@ -73,7 +73,11 @@ export class AlpacaProvider implements MarketDataProvider {
       const body = await res.text().catch(() => "");
       const status =
         res.status === 404 || res.status === 422 ? 404 : res.status === 429 ? 429 : 502;
-      throw new ProviderError(`alpaca ${path} → ${res.status} ${body.slice(0, 200)}`, status);
+      throw new ProviderError(
+        `alpaca ${path} → ${res.status} ${body.slice(0, 200)}`,
+        status,
+        res.status,
+      );
     }
     return (await res.json()) as T;
   }

@@ -5,6 +5,7 @@ import {
   numeric,
   pgEnum,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   uniqueIndex,
@@ -148,4 +149,108 @@ export const ledgerEntries = pgTable(
     createdAt: createdAt(),
   },
   (t) => [index("ledger_entries_account_id_idx").on(t.accountId, t.createdAt)],
+);
+
+const qtyCol = (name: string) => numeric(name, { precision: 20, scale: 6 });
+const priceCol = (name: string) => numeric(name, { precision: 20, scale: 4 });
+
+export const orderSide = pgEnum("order_side", ["buy", "sell"]);
+export const orderType = pgEnum("order_type", ["market", "limit"]);
+export const timeInForce = pgEnum("time_in_force", ["day", "gtc"]);
+export const orderStatus = pgEnum("order_status", [
+  "open",
+  "filled",
+  "canceled",
+  "rejected",
+  "expired",
+]);
+
+export const orders = pgTable(
+  "orders",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    accountId: uuid("account_id")
+      .notNull()
+      .references(() => paperAccounts.id, { onDelete: "cascade" }),
+    clientOrderId: text("client_order_id"),
+    symbol: text("symbol").notNull(),
+    side: orderSide("side").notNull(),
+    type: orderType("type").notNull(),
+    tif: timeInForce("tif").notNull().default("day"),
+    /** Null for dollar (notional) orders until they fill. */
+    qty: qtyCol("qty"),
+    notional: money("notional"),
+    limitPrice: priceCol("limit_price"),
+    status: orderStatus("status").notNull().default("open"),
+    filledQty: qtyCol("filled_qty").notNull().default("0"),
+    avgFillPrice: priceCol("avg_fill_price"),
+    /** Cash held back from buying power while a buy order is open. */
+    reservedCash: money("reserved_cash").notNull().default("0"),
+    rejectReason: text("reject_reason"),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+    filledAt: timestamp("filled_at", { withTimezone: true }),
+    closedAt: timestamp("closed_at", { withTimezone: true }),
+    expiresAt: timestamp("expires_at", { withTimezone: true }),
+  },
+  (t) => [
+    index("orders_account_created_idx").on(t.accountId, t.createdAt),
+    index("orders_open_idx").on(t.status).where(sql`${t.status} = 'open'`),
+    uniqueIndex("orders_client_order_id_idx").on(t.accountId, t.clientOrderId),
+  ],
+);
+
+export const fills = pgTable(
+  "fills",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orderId: uuid("order_id")
+      .notNull()
+      .references(() => orders.id, { onDelete: "cascade" }),
+    accountId: uuid("account_id")
+      .notNull()
+      .references(() => paperAccounts.id, { onDelete: "cascade" }),
+    symbol: text("symbol").notNull(),
+    side: orderSide("side").notNull(),
+    qty: qtyCol("qty").notNull(),
+    price: priceCol("price").notNull(),
+    /** Cash moved (always positive; direction comes from side). */
+    amount: money("amount").notNull(),
+    /** Which price the fill used: ask, bid, trade or bar (for crossings found in 1-min bars). */
+    priceSource: text("price_source").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("fills_account_created_idx").on(t.accountId, t.createdAt)],
+);
+
+export const positions = pgTable(
+  "positions",
+  {
+    accountId: uuid("account_id")
+      .notNull()
+      .references(() => paperAccounts.id, { onDelete: "cascade" }),
+    symbol: text("symbol").notNull(),
+    qty: qtyCol("qty").notNull(),
+    avgCost: numeric("avg_cost", { precision: 20, scale: 6 }).notNull(),
+    realizedPnl: money("realized_pnl").notNull().default("0"),
+    updatedAt: updatedAt(),
+  },
+  (t) => [primaryKey({ columns: [t.accountId, t.symbol] })],
+);
+
+export const equityKind = pgEnum("equity_kind", ["intraday", "close"]);
+
+export const equitySnapshots = pgTable(
+  "equity_snapshots",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    accountId: uuid("account_id")
+      .notNull()
+      .references(() => paperAccounts.id, { onDelete: "cascade" }),
+    at: timestamp("at", { withTimezone: true }).notNull(),
+    kind: equityKind("kind").notNull(),
+    equity: money("equity").notNull(),
+    cash: money("cash").notNull(),
+  },
+  (t) => [index("equity_snapshots_account_at_idx").on(t.accountId, t.at)],
 );

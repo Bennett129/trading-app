@@ -23,9 +23,12 @@ import {
 import { useEffect, useId, useState } from "react";
 import { type ChartStyle, PriceChart } from "@/components/chart/price-chart";
 import { ComingSoon } from "@/components/page-header";
+import { OrderTicket } from "@/components/trading/order-ticket";
+import { FillsTable, OpenOrdersTable } from "@/components/trading/tables";
 import { getJson } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { formatChange, formatPct, formatPrice, formatVolume, trendClass } from "@/lib/format";
+import { useFills, useOrders, usePortfolio } from "@/lib/trading";
 
 type RangeState = { range: ChartRange } | { range: "custom"; from: string; to: string };
 
@@ -151,52 +154,61 @@ export function StockView({ asset, source }: { asset: Asset; source: DataSource 
         </div>
       </header>
 
-      <section className="rounded-xl border bg-surface" aria-label={`${symbol} price chart`}>
-        <div className="flex flex-wrap items-center gap-2 border-b px-3 py-2">
-          <RangeTabs value={range} onChange={setRange} />
-          <div className="ml-auto flex items-center gap-1">
-            <StyleToggle value={style} onChange={setStyle} />
-          </div>
-        </div>
-        <div className="relative">
-          <PriceChart
-            bars={data}
-            timeframe={bars.data?.timeframe ?? "5Min"}
-            style={style}
-            className={cn(
-              "h-[min(60vh,440px)] min-h-72 transition-opacity",
-              bars.isFetching && "opacity-70",
-            )}
-          />
-          {bars.isError ? (
-            <Overlay>
-              <AlertTriangle className="size-5 text-down" aria-hidden />
-              Couldn't load prices. They'll retry automatically.
-            </Overlay>
-          ) : bars.isSuccess && data.length === 0 ? (
-            <Overlay>No trading data for this range.</Overlay>
-          ) : null}
-        </div>
-      </section>
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
+        <div className="min-w-0 space-y-4">
+          <section className="rounded-xl border bg-surface" aria-label={`${symbol} price chart`}>
+            <div className="flex flex-wrap items-center gap-2 border-b px-3 py-2">
+              <RangeTabs value={range} onChange={setRange} />
+              <div className="ml-auto flex items-center gap-1">
+                <StyleToggle value={style} onChange={setStyle} />
+              </div>
+            </div>
+            <div className="relative">
+              <PriceChart
+                bars={data}
+                timeframe={bars.data?.timeframe ?? "5Min"}
+                style={style}
+                className={cn(
+                  "h-[min(60vh,440px)] min-h-72 transition-opacity",
+                  bars.isFetching && "opacity-70",
+                )}
+              />
+              {bars.isError ? (
+                <Overlay>
+                  <AlertTriangle className="size-5 text-down" aria-hidden />
+                  Couldn't load prices. They'll retry automatically.
+                </Overlay>
+              ) : bars.isSuccess && data.length === 0 ? (
+                <Overlay>No trading data for this range.</Overlay>
+              ) : null}
+            </div>
+          </section>
 
-      <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-(--border) text-sm sm:grid-cols-3 lg:grid-cols-6">
-        <Stat label="Open" value={formatPrice(snap?.open)} />
-        <Stat label="High" value={formatPrice(snap?.high)} />
-        <Stat label="Low" value={formatPrice(snap?.low)} />
-        <Stat label="Prev close" value={formatPrice(snap?.prevClose)} />
-        <Stat label="Volume" value={formatVolume(snap?.volume)} />
-        <Stat
-          label="Bid / Ask"
-          value={
-            snap?.bid && snap.ask ? `${formatPrice(snap.bid)} / ${formatPrice(snap.ask)}` : "—"
-          }
-        />
-      </dl>
+          <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-(--border) text-sm sm:grid-cols-3 2xl:grid-cols-6">
+            <Stat label="Open" value={formatPrice(snap?.open)} />
+            <Stat label="High" value={formatPrice(snap?.high)} />
+            <Stat label="Low" value={formatPrice(snap?.low)} />
+            <Stat label="Prev close" value={formatPrice(snap?.prevClose)} />
+            <Stat label="Volume" value={formatVolume(snap?.volume)} />
+            <Stat
+              label="Bid / Ask"
+              value={
+                snap?.bid && snap.ask ? `${formatPrice(snap.bid)} / ${formatPrice(snap.ask)}` : "—"
+              }
+            />
+          </dl>
+        </div>
+        <aside className="space-y-4">
+          <OrderTicket asset={asset} lastPrice={snap?.price ?? null} />
+          <PositionCard symbol={symbol} />
+        </aside>
+      </div>
+
+      <SymbolActivity symbol={symbol} />
 
       <ComingSoon
         phase="Coming next on this page"
         items={[
-          "Order ticket (phase 3)",
           "Alert, stop and trend lines drawn on the chart (phase 5)",
           "Earnings, dividend, insider and analyst markers (phase 6)",
           "Auto support/resistance and company data panels (phase 6)",
@@ -381,5 +393,57 @@ function StyleToggle({
         </button>
       ))}
     </fieldset>
+  );
+}
+
+function PositionCard({ symbol }: { symbol: string }) {
+  const { data } = usePortfolio();
+  const pos = data?.positions.find((p) => p.symbol === symbol);
+  if (!pos) return null;
+  const qty = pos.qty.replace(/\.?0+$/, "");
+  return (
+    <section aria-label={`Your ${symbol} position`} className="rounded-xl border bg-surface p-4">
+      <h2 className="mb-3 text-sm font-semibold">Your position</h2>
+      <dl className="grid grid-cols-2 gap-3 text-sm">
+        <div>
+          <dt className="text-xs text-muted">Shares</dt>
+          <dd className="num font-medium">{qty}</dd>
+        </div>
+        <div>
+          <dt className="text-xs text-muted">Avg cost</dt>
+          <dd className="num font-medium">${formatPrice(Number(pos.avgCost))}</dd>
+        </div>
+        <div>
+          <dt className="text-xs text-muted">Market value</dt>
+          <dd className="num font-medium">
+            {pos.marketValue != null ? `$${formatPrice(pos.marketValue)}` : "—"}
+          </dd>
+        </div>
+        <div>
+          <dt className="text-xs text-muted">Total return</dt>
+          <dd className={cn("num font-medium", trendClass(pos.unrealizedPnl))}>
+            {formatChange(pos.unrealizedPnl)} ({formatPct(pos.unrealizedPct)})
+          </dd>
+        </div>
+      </dl>
+    </section>
+  );
+}
+
+function SymbolActivity({ symbol }: { symbol: string }) {
+  const open = useOrders("open", symbol);
+  const fills = useFills(symbol);
+  if (!open.data?.length && !fills.data?.length) return null;
+  return (
+    <div className="grid gap-4 2xl:grid-cols-2">
+      <section aria-label={`Open ${symbol} orders`} className="rounded-xl border bg-surface">
+        <h2 className="border-b px-4 py-3 text-sm font-semibold">Open orders</h2>
+        <OpenOrdersTable orders={open.data ?? []} showSymbol={false} />
+      </section>
+      <section aria-label={`${symbol} trades`} className="rounded-xl border bg-surface">
+        <h2 className="border-b px-4 py-3 text-sm font-semibold">Your trades</h2>
+        <FillsTable fills={fills.data ?? []} showSymbol={false} />
+      </section>
+    </div>
   );
 }
