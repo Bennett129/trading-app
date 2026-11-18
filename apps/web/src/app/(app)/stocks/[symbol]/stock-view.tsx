@@ -11,6 +11,7 @@ import {
   type DataSource,
   HISTORY_START,
   nyParts,
+  type Order,
   snapshotsResponseSchema,
 } from "@trading/shared";
 import {
@@ -20,8 +21,8 @@ import {
   FlaskConical,
   LineChart,
 } from "lucide-react";
-import { useEffect, useId, useState } from "react";
-import { type ChartStyle, PriceChart } from "@/components/chart/price-chart";
+import { useEffect, useId, useMemo, useState } from "react";
+import { type ChartLine, type ChartStyle, PriceChart } from "@/components/chart/price-chart";
 import { ComingSoon } from "@/components/page-header";
 import { OrderTicket } from "@/components/trading/order-ticket";
 import { FillsTable, OpenOrdersTable } from "@/components/trading/tables";
@@ -68,6 +69,8 @@ export function StockView({ asset, source }: { asset: Asset; source: DataSource 
   const [range, setRange] = useState<RangeState>({ range: "1D" });
   const [style, setStyle] = useLocalStorage<ChartStyle>("chart-style", "area", ["area", "candles"]);
   const symbol = asset.symbol;
+  const openOrders = useOrders("open", symbol);
+  const orderLines = useMemo(() => toChartLines(openOrders.data ?? []), [openOrders.data]);
 
   const snapshot = useQuery({
     queryKey: ["snapshot", symbol],
@@ -168,6 +171,7 @@ export function StockView({ asset, source }: { asset: Asset; source: DataSource 
                 bars={data}
                 timeframe={bars.data?.timeframe ?? "5Min"}
                 style={style}
+                lines={orderLines}
                 className={cn(
                   "h-[min(60vh,440px)] min-h-72 transition-opacity",
                   bars.isFetching && "opacity-70",
@@ -446,4 +450,28 @@ function SymbolActivity({ symbol }: { symbol: string }) {
       </section>
     </div>
   );
+}
+
+/** Working orders as chart lines: stops in the loss colour, profit-taking sells in the gain colour. */
+function toChartLines(orders: Order[]): ChartLine[] {
+  const lines: ChartLine[] = [];
+  for (const o of orders) {
+    if (o.status !== "open") continue;
+    const side = o.side === "buy" ? "Buy" : "Sell";
+    if (o.stopPrice) {
+      lines.push({
+        price: Number(o.stopPrice),
+        label: `${side} ${o.type === "trailing_stop" ? "trail" : "stop"}`,
+        tone: o.side === "sell" ? "down" : "neutral",
+      });
+    }
+    if (o.limitPrice && o.type === "limit") {
+      lines.push({
+        price: Number(o.limitPrice),
+        label: `${side} limit`,
+        tone: o.side === "sell" ? "up" : "neutral",
+      });
+    }
+  }
+  return lines;
 }

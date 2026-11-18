@@ -1,4 +1,5 @@
 import { sql } from "drizzle-orm";
+import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import {
   boolean,
   index,
@@ -155,9 +156,17 @@ const qtyCol = (name: string) => numeric(name, { precision: 20, scale: 6 });
 const priceCol = (name: string) => numeric(name, { precision: 20, scale: 4 });
 
 export const orderSide = pgEnum("order_side", ["buy", "sell"]);
-export const orderType = pgEnum("order_type", ["market", "limit"]);
+export const orderType = pgEnum("order_type", [
+  "market",
+  "limit",
+  "stop",
+  "stop_limit",
+  "trailing_stop",
+]);
+export const orderClass = pgEnum("order_class", ["simple", "bracket", "oco"]);
 export const timeInForce = pgEnum("time_in_force", ["day", "gtc"]);
 export const orderStatus = pgEnum("order_status", [
+  "held",
   "open",
   "filled",
   "canceled",
@@ -181,6 +190,21 @@ export const orders = pgTable(
     qty: qtyCol("qty"),
     notional: money("notional"),
     limitPrice: priceCol("limit_price"),
+    orderClass: orderClass("order_class").notNull().default("simple"),
+    /** Stop trigger; for trailing stops, the current trigger (moves with the watermark). */
+    stopPrice: priceCol("stop_price"),
+    trailPercent: numeric("trail_percent", { precision: 10, scale: 4 }),
+    trailPrice: priceCol("trail_price"),
+    /** Trailing stops: best price seen (highest for sells, lowest for buys). */
+    watermark: priceCol("watermark"),
+    /** Bracket exits point at their entry order. */
+    parentId: uuid("parent_id").references((): AnyPgColumn => orders.id, { onDelete: "cascade" }),
+    /** Orders in one group cancel each other when one fills. */
+    ocoGroup: uuid("oco_group"),
+    /** Stop-limit orders: when the stop was hit and the limit became active. */
+    triggeredAt: timestamp("triggered_at", { withTimezone: true }),
+    /** When the order started working (bracket exits: when the entry filled). Bars before this never fill it. */
+    activatedAt: timestamp("activated_at", { withTimezone: true }),
     status: orderStatus("status").notNull().default("open"),
     filledQty: qtyCol("filled_qty").notNull().default("0"),
     avgFillPrice: priceCol("avg_fill_price"),
@@ -196,6 +220,8 @@ export const orders = pgTable(
   (t) => [
     index("orders_account_created_idx").on(t.accountId, t.createdAt),
     index("orders_open_idx").on(t.status).where(sql`${t.status} = 'open'`),
+    index("orders_parent_idx").on(t.parentId),
+    index("orders_oco_group_idx").on(t.ocoGroup),
     uniqueIndex("orders_client_order_id_idx").on(t.accountId, t.clientOrderId),
   ],
 );
@@ -253,4 +279,23 @@ export const equitySnapshots = pgTable(
     cash: money("cash").notNull(),
   },
   (t) => [index("equity_snapshots_account_at_idx").on(t.accountId, t.at)],
+);
+
+/**
+ * Splits and dividends applied to an account, so the daily job is idempotent.
+ * `actionId` is the vendor's id for the corporate action.
+ */
+export const corporateActionApplications = pgTable(
+  "corporate_action_applications",
+  {
+    accountId: uuid("account_id")
+      .notNull()
+      .references(() => paperAccounts.id, { onDelete: "cascade" }),
+    actionId: text("action_id").notNull(),
+    kind: text("kind").notNull(),
+    symbol: text("symbol").notNull(),
+    detail: text("detail"),
+    appliedAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.accountId, t.actionId] })],
 );

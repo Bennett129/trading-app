@@ -1,4 +1,5 @@
 import {
+  type Bar,
   type EquityRange,
   type Fill,
   normalizeSymbol,
@@ -13,7 +14,7 @@ import {
   type Snapshot,
   SYMBOL_RE,
 } from "@trading/shared";
-import { and, asc, desc, eq, gte, inArray, lte, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, lte, ne, notInArray, or, sql } from "drizzle-orm";
 import type { FastifyBaseLogger } from "fastify";
 import type { Db } from "../db/client.js";
 import {
@@ -26,6 +27,7 @@ import {
 } from "../db/schema.js";
 import type { MarketService } from "../market/service.js";
 import { getActiveAccount } from "./accounts.js";
+import { applyCorporateActions } from "./corporate-actions.js";
 import * as D from "./decimal.js";
 import {
   amountFor,
@@ -37,12 +39,18 @@ import {
   limitFillFromBar,
   limitFillFromQuote,
   marketFillPrice,
+  nextWatermark,
   qtyForNotional,
-  reserveFor,
+  stopFillFromBar,
+  stopTouchedByBar,
+  stopTriggered,
+  type Trail,
+  trailingStopPrice,
 } from "./rules.js";
 
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 type OrderRow = typeof orders.$inferSelect;
+type NewOrder = typeof orders.$inferInsert;
 
 /** A user-facing reason the order can't be placed (HTTP 422). */
 export class OrderRejectedError extends Error {}
@@ -51,27 +59,54 @@ export class NotFoundError extends Error {}
 const TICK_MS = 10_000;
 const BAR_CHECK_MS = 60_000;
 const INTRADAY_SNAPSHOT_MS = 5 * 60_000;
+const CORPORATE_ACTIONS_MS = 60 * 60_000;
+/** Orders that are still alive: working (open) or waiting for a bracket entry (held). */
+const LIVE = ["open", "held"] as const;
 
-const toOrderDto = (o: OrderRow): Order => ({
+const toBaseDto = (o: OrderRow) => ({
   id: o.id,
   symbol: o.symbol,
   side: o.side,
   type: o.type,
+  orderClass: o.orderClass,
   tif: o.tif,
   qty: o.qty,
   notional: o.notional,
   limitPrice: o.limitPrice,
+  stopPrice: o.stopPrice,
+  trailPercent: o.trailPercent,
+  trailPrice: o.trailPrice,
+  watermark: o.watermark,
+  parentId: o.parentId,
+  ocoGroup: o.ocoGroup,
   status: o.status,
   filledQty: o.filledQty,
   avgFillPrice: o.avgFillPrice,
   rejectReason: o.rejectReason,
   createdAt: o.createdAt.toISOString(),
+  triggeredAt: o.triggeredAt?.toISOString() ?? null,
   filledAt: o.filledAt?.toISOString() ?? null,
   closedAt: o.closedAt?.toISOString() ?? null,
   expiresAt: o.expiresAt?.toISOString() ?? null,
 });
 
+const toOrderDto = (o: OrderRow, legs?: OrderRow[]): Order => ({
+  ...toBaseDto(o),
+  ...(legs?.length ? { legs: legs.map(toBaseDto) } : {}),
+});
+
 const optDec = (s: string | null | undefined) => (s == null ? null : D.dec(s));
+const trailOf = (o: Pick<OrderRow, "trailPercent" | "trailPrice">): Trail => ({
+  percent: optDec(o.trailPercent),
+  amount: optDec(o.trailPrice),
+});
+const fmtQty = (q: D.Dec) => D.qty(q).replace(/\.?0+$/, "");
+
+/** What one price check decided for an order: a fill, and/or fields to persist. */
+interface Decision {
+  fill?: FillPrice | null;
+  patch?: Partial<NewOrder>;
+}
 
 export class TradingEngine {
   private timer: NodeJS.Timeout | null = null;
@@ -79,6 +114,7 @@ export class TradingEngine {
   private lastBarCheck = 0;
   private lastIntradaySnapshot = 0;
   private lastCloseSnapshotDate = "";
+  private lastCorporateActions = 0;
 
   constructor(
     private readonly db: Db,
@@ -88,7 +124,7 @@ export class TradingEngine {
   ) {}
 
   // -------------------------------------------------------------------------------------------
-  // Placing orders
+  // Account helpers
   // -------------------------------------------------------------------------------------------
 
   private async accountFor(userId: string) {
@@ -112,10 +148,13 @@ export class TradingEngine {
     return D.dec(row?.total ?? "0");
   }
 
-  /** Shares committed to open sell orders. */
+  /**
+   * Shares committed to working sell orders. Orders in one OCO group sell the same shares, so a
+   * group counts once (its largest leg).
+   */
   private async pendingSellQty(tx: Db | Tx, accountId: string, symbol: string) {
-    const [row] = await tx
-      .select({ total: sql<string>`coalesce(sum(${orders.qty}), 0)` })
+    const rows = await tx
+      .select({ qty: orders.qty, group: orders.ocoGroup })
       .from(orders)
       .where(
         and(
@@ -125,7 +164,15 @@ export class TradingEngine {
           eq(orders.status, "open"),
         ),
       );
-    return D.dec(row?.total ?? "0");
+    let total = D.ZERO;
+    const groups = new Map<string, D.Dec>();
+    for (const r of rows) {
+      const q = optDec(r.qty) ?? D.ZERO;
+      if (r.group) groups.set(r.group, D.max(groups.get(r.group) ?? D.ZERO, q));
+      else total = D.add(total, q);
+    }
+    for (const q of groups.values()) total = D.add(total, q);
+    return total;
   }
 
   private async position(tx: Db | Tx, accountId: string, symbol: string) {
@@ -135,6 +182,10 @@ export class TradingEngine {
       .where(and(eq(positions.accountId, accountId), eq(positions.symbol, symbol)));
     return row ?? null;
   }
+
+  // -------------------------------------------------------------------------------------------
+  // Validation and placement
+  // -------------------------------------------------------------------------------------------
 
   /**
    * Validates an order and works out what it would cost. Shared by preview and place, so the
@@ -146,8 +197,9 @@ export class TradingEngine {
     input: PlaceOrder,
   ) {
     const parsed = placeOrderSchema.safeParse(input);
-    if (!parsed.success)
-      throw new OrderRejectedError(parsed.error.issues[0]?.message ?? "invalid order");
+    if (!parsed.success) {
+      throw new OrderRejectedError(parsed.error.issues[0]?.message ?? "Invalid order");
+    }
     const o = parsed.data;
     const symbol = normalizeSymbol(o.symbol);
     const asset = SYMBOL_RE.test(symbol) ? await this.market.asset(symbol) : null;
@@ -157,11 +209,33 @@ export class TradingEngine {
     const status = await this.market.status();
     const marketOpen = status.session === "open";
     const snap: Snapshot | undefined = (await this.market.snapshots([symbol]))[symbol];
-    const est = snap ? marketFillPrice(o.side, snap) : null;
+    const last = snap && snap.price > 0 ? D.round(D.dec(snap.price), D.PRICE_DP) : null;
+    const mkt = snap ? marketFillPrice(o.side, snap) : null;
     const limit = optDec(o.limitPrice);
-    if (!est && !limit) throw new OrderRejectedError(`No price available for ${symbol} right now`);
-    // Estimated fill: market orders at the quote; limit orders at the limit (worst case).
-    const estPrice = o.type === "limit" && limit ? limit : (est?.price ?? D.ZERO);
+    const stop = optDec(o.stopPrice);
+    const trail: Trail = { percent: optDec(o.trailPercent), amount: optDec(o.trailPrice) };
+    const tp = o.takeProfit ? D.dec(o.takeProfit.limitPrice) : null;
+    const sl = o.stopLoss ? D.dec(o.stopLoss.stopPrice) : null;
+    const slLimit = o.stopLoss?.limitPrice ? D.dec(o.stopLoss.limitPrice) : null;
+
+    // The price each type is expected to fill at (worst case for limits).
+    let estPrice: D.Dec | null = null;
+    let watermark: D.Dec | null = null;
+    let trailStop: D.Dec | null = null;
+    if (o.orderClass === "oco") estPrice = tp;
+    else if (o.type === "market") estPrice = mkt?.price ?? null;
+    else if (o.type === "limit" || o.type === "stop_limit") estPrice = limit;
+    else if (o.type === "stop") estPrice = stop;
+    else if (o.type === "trailing_stop") {
+      if (!last) throw new OrderRejectedError(`No price available for ${symbol} right now`);
+      if (trail.amount && o.side === "sell" && D.cmp(trail.amount, last) >= 0) {
+        throw new OrderRejectedError("The trail must be smaller than the share price");
+      }
+      watermark = last;
+      trailStop = trailingStopPrice(o.side, last, trail);
+      estPrice = trailStop;
+    }
+    if (!estPrice) throw new OrderRejectedError(`No price available for ${symbol} right now`);
 
     let qty = optDec(o.qty);
     const notional = optDec(o.notional);
@@ -178,6 +252,27 @@ export class TradingEngine {
       throw new OrderRejectedError("Minimum order value is $1");
     }
 
+    // Exit prices must make sense relative to the entry (brackets) or the market (OCO).
+    if (o.orderClass === "bracket" && tp && sl) {
+      const entry = o.type === "limit" && limit ? limit : (mkt?.price ?? null);
+      if (entry && D.cmp(tp, entry) <= 0) {
+        throw new OrderRejectedError(
+          `Take-profit must be above the entry price ($${D.price(entry)})`,
+        );
+      }
+      if (entry && D.cmp(sl, entry) >= 0) {
+        throw new OrderRejectedError(
+          `Stop-loss must be below the entry price ($${D.price(entry)})`,
+        );
+      }
+    }
+    if (o.orderClass === "oco" && tp && sl && last) {
+      if (D.cmp(tp, last) <= 0)
+        throw new OrderRejectedError("Take-profit must be above the current price");
+      if (D.cmp(sl, last) >= 0)
+        throw new OrderRejectedError("Stop-loss must be below the current price");
+    }
+
     const reserved = await this.reservedCash(tx, account.id);
     const buyingPower = D.sub(D.dec(account.cash), reserved);
     const pos = await this.position(tx, account.id, symbol);
@@ -188,7 +283,9 @@ export class TradingEngine {
 
     let reserve = D.ZERO;
     if (o.side === "buy") {
-      reserve = reserveFor(o.type, qty, notional, limit, estPrice);
+      // Limits reserve exactly; prices that can move (market, stop, trailing) get a 2% buffer.
+      const exact = o.type === "limit" || o.type === "stop_limit";
+      reserve = notional ?? amountFor(estQty, exact ? estPrice : D.mul(estPrice, D.dec("1.02")));
       if (D.cmp(reserve, buyingPower) > 0) {
         throw new OrderRejectedError(
           `Not enough buying power: needs $${D.cash(reserve)}, you have $${D.cash(buyingPower)}`,
@@ -201,7 +298,7 @@ export class TradingEngine {
         throw new OrderRejectedError(
           D.isZero(sellable)
             ? `You don't have any ${symbol} shares available to sell`
-            : `You can sell at most ${D.qty(sellable).replace(/\.?0+$/, "")} shares`,
+            : `You can sell at most ${fmtQty(sellable)} shares`,
         );
       }
     }
@@ -209,17 +306,40 @@ export class TradingEngine {
     const warnings: string[] = [];
     if (!marketOpen) {
       warnings.push(
-        o.type === "market"
+        o.type === "market" && o.orderClass !== "oco"
           ? "The market is closed. This order will fill when it next opens, at the opening price."
-          : "The market is closed. This order will work from the next open.",
+          : "The market is closed. This order will start working at the next open.",
       );
     }
-    if (o.type === "limit" && est && limit) {
+    if (o.type === "limit" && o.orderClass !== "oco" && mkt && limit && marketOpen) {
       const marketable =
-        o.side === "buy" ? D.cmp(est.price, limit) <= 0 : D.cmp(est.price, limit) >= 0;
-      if (marketable && marketOpen)
-        warnings.push("The limit is already reached: this will fill now.");
+        o.side === "buy" ? D.cmp(mkt.price, limit) <= 0 : D.cmp(mkt.price, limit) >= 0;
+      if (marketable) warnings.push("The limit is already reached: this will fill now.");
     }
+    if (
+      (o.type === "stop" || o.type === "stop_limit") &&
+      stop &&
+      last &&
+      stopTriggered(o.side, stop, last)
+    ) {
+      warnings.push("The price is already past your stop, so it will trigger right away.");
+    }
+    if (o.type === "stop" || o.type === "trailing_stop") {
+      warnings.push(
+        "Once triggered this becomes a market order. A price gap can fill it beyond the stop.",
+      );
+    }
+    if (trailStop) {
+      warnings.push(
+        `Trigger starts at $${D.price(trailStop)} and ${o.side === "sell" ? "rises with the price" : "falls with the price"}.`,
+      );
+    }
+    if (o.orderClass === "bracket" && tp && sl) {
+      warnings.push(
+        `After the buy fills, a take-profit at $${D.price(tp)} and a stop-loss at $${D.price(sl)} are placed. When one fills, the other is cancelled.`,
+      );
+    }
+    if (o.orderClass === "oco") warnings.push("When one exit fills, the other is cancelled.");
     if (o.type === "market" && notional && o.side === "buy") {
       warnings.push("Dollar orders buy as many shares as the amount covers at the fill price.");
     }
@@ -227,10 +347,16 @@ export class TradingEngine {
     return {
       input: o,
       symbol,
-      asset,
       qty,
       notional: o.side === "buy" ? notional : null,
       limit,
+      stop,
+      trail,
+      watermark,
+      trailStop,
+      tp,
+      sl,
+      slLimit,
       estPrice,
       estQty,
       reserve,
@@ -281,11 +407,11 @@ export class TradingEngine {
         .where(
           and(eq(orders.accountId, account.id), eq(orders.clientOrderId, input.clientOrderId)),
         );
-      if (dupe) return toOrderDto(dupe);
+      if (dupe) return this.orderWithLegs(dupe);
     }
 
     const now = this.clock();
-    const { order, evaluation } = await this.db.transaction(async (tx) => {
+    const { main, evaluation } = await this.db.transaction(async (tx) => {
       // Lock the account so two orders can't both spend the same buying power.
       const [locked] = await tx
         .select()
@@ -294,67 +420,288 @@ export class TradingEngine {
         .for("update");
       if (locked?.status !== "active") throw new NotFoundError("no active paper account");
       const e = await this.evaluate(tx, locked, input);
-      const [row] = await tx
-        .insert(orders)
-        .values({
-          accountId: account.id,
-          clientOrderId: e.input.clientOrderId ?? null,
-          symbol: e.symbol,
-          side: e.input.side,
-          type: e.input.type,
-          tif: e.input.tif,
-          qty: e.qty ? D.qty(e.qty) : null,
-          notional: e.notional ? D.cash(e.notional) : null,
-          limitPrice: e.limit ? D.price(e.limit) : null,
-          reservedCash: D.cash(e.reserve),
-          expiresAt: e.input.tif === "day" ? dayOrderExpiry(now) : null,
-          createdAt: now,
-        })
-        .returning();
-      if (!row) throw new Error("order insert returned no row");
-      return { order: row, evaluation: e };
+      const o = e.input;
+      const qty = e.qty ? D.qty(e.qty) : null;
+      const expiresAt = o.tif === "day" ? dayOrderExpiry(now) : null;
+      const common = {
+        accountId: account.id,
+        symbol: e.symbol,
+        orderClass: o.orderClass,
+        createdAt: now,
+        activatedAt: now,
+      } satisfies Partial<NewOrder>;
+
+      const insert = async (values: NewOrder) => {
+        const [row] = await tx.insert(orders).values(values).returning();
+        if (!row) throw new Error("order insert returned no row");
+        return row;
+      };
+      const stopLossLeg = (extra: Partial<NewOrder>): NewOrder => ({
+        ...common,
+        side: "sell",
+        type: e.slLimit ? "stop_limit" : "stop",
+        stopPrice: e.sl ? D.price(e.sl) : null,
+        limitPrice: e.slLimit ? D.price(e.slLimit) : null,
+        ...extra,
+      });
+
+      if (o.orderClass === "oco") {
+        // Two working sells sharing a group: the take-profit is the "main" order.
+        const group = crypto.randomUUID();
+        const legBase = { qty, tif: o.tif, expiresAt, ocoGroup: group };
+        const main = await insert({
+          ...common,
+          ...legBase,
+          clientOrderId: o.clientOrderId ?? null,
+          side: "sell",
+          type: "limit",
+          limitPrice: e.tp ? D.price(e.tp) : null,
+        });
+        await insert(stopLossLeg(legBase));
+        return { main, evaluation: e };
+      }
+
+      const main = await insert({
+        ...common,
+        clientOrderId: o.clientOrderId ?? null,
+        side: o.side,
+        type: o.type,
+        tif: o.tif,
+        qty,
+        notional: e.notional ? D.cash(e.notional) : null,
+        limitPrice: e.limit ? D.price(e.limit) : null,
+        stopPrice: e.trailStop ? D.price(e.trailStop) : e.stop ? D.price(e.stop) : null,
+        trailPercent: e.trail.percent ? D.toFixed(e.trail.percent, 4) : null,
+        trailPrice: e.trail.amount ? D.price(e.trail.amount) : null,
+        watermark: e.watermark ? D.price(e.watermark) : null,
+        reservedCash: D.cash(e.reserve),
+        expiresAt,
+      });
+
+      if (o.orderClass === "bracket") {
+        // Exits wait (held) until the entry fills, then work until cancelled.
+        const group = crypto.randomUUID();
+        const legBase = {
+          qty,
+          tif: "gtc" as const,
+          status: "held" as const,
+          parentId: main.id,
+          ocoGroup: group,
+          activatedAt: null,
+        };
+        await insert({
+          ...common,
+          ...legBase,
+          side: "sell",
+          type: "limit",
+          limitPrice: e.tp ? D.price(e.tp) : null,
+        });
+        await insert(stopLossLeg(legBase));
+      }
+      return { main, evaluation: e };
     });
 
-    // Marketable orders fill straight away while the market is open.
+    // Anything already fillable fills straight away while the market is open.
     if (evaluation.marketOpen) {
-      const snap = (await this.market.snapshots([order.symbol]))[order.symbol];
-      const price = snap ? this.fillPriceFromQuote(order, snap) : null;
-      if (price) return toOrderDto((await this.fill(order.id, price)) ?? order);
+      const snap = (await this.market.snapshots([main.symbol]))[main.symbol];
+      if (snap) {
+        const working = await this.db
+          .select()
+          .from(orders)
+          .where(
+            and(
+              eq(orders.status, "open"),
+              or(
+                eq(orders.id, main.id),
+                main.ocoGroup ? eq(orders.ocoGroup, main.ocoGroup) : undefined,
+              ),
+            ),
+          );
+        for (const o of working) await this.process(o, snap, now);
+      }
     }
-    return toOrderDto(order);
+    const [fresh] = await this.db.select().from(orders).where(eq(orders.id, main.id));
+    return this.orderWithLegs(fresh ?? main);
   }
 
+  /** An order plus the legs created with it (bracket exits, or the other OCO leg). */
+  private async orderWithLegs(order: OrderRow): Promise<Order> {
+    if (order.orderClass === "simple") return toOrderDto(order);
+    const legs = await this.db
+      .select()
+      .from(orders)
+      .where(
+        and(
+          ne(orders.id, order.id),
+          or(
+            eq(orders.parentId, order.id),
+            order.ocoGroup ? eq(orders.ocoGroup, order.ocoGroup) : undefined,
+          ),
+        ),
+      )
+      .orderBy(asc(orders.createdAt));
+    return toOrderDto(order, legs);
+  }
+
+  /**
+   * Cancels a live order together with everything tied to it: a bracket entry takes its waiting
+   * exits with it, and cancelling one exit of a pair cancels the other.
+   */
   async cancel(userId: string, orderId: string): Promise<Order> {
     const account = await this.accountFor(userId);
-    const [row] = await this.db
-      .update(orders)
-      .set({ status: "canceled", closedAt: this.clock(), reservedCash: "0" })
-      .where(
-        and(eq(orders.id, orderId), eq(orders.accountId, account.id), eq(orders.status, "open")),
-      )
-      .returning();
-    if (row) return toOrderDto(row);
-    const [existing] = await this.db
+    const [order] = await this.db
       .select()
       .from(orders)
       .where(and(eq(orders.id, orderId), eq(orders.accountId, account.id)));
-    if (!existing) throw new NotFoundError("order not found");
-    throw new OrderRejectedError(`This order is already ${existing.status}`);
+    if (!order) throw new NotFoundError("order not found");
+    if (!LIVE.includes(order.status as (typeof LIVE)[number])) {
+      throw new OrderRejectedError(`This order is already ${order.status}`);
+    }
+    const now = this.clock();
+    await this.db
+      .update(orders)
+      .set({ status: "canceled", closedAt: now, reservedCash: "0" })
+      .where(
+        and(
+          eq(orders.accountId, account.id),
+          inArray(orders.status, [...LIVE]),
+          or(
+            eq(orders.id, order.id),
+            eq(orders.parentId, order.id),
+            order.ocoGroup ? eq(orders.ocoGroup, order.ocoGroup) : undefined,
+          ),
+        ),
+      );
+    const [fresh] = await this.db.select().from(orders).where(eq(orders.id, order.id));
+    return toOrderDto(fresh ?? order);
+  }
+
+  // -------------------------------------------------------------------------------------------
+  // Deciding fills
+  // -------------------------------------------------------------------------------------------
+
+  /** Decides what a live quote means for one working order. */
+  private decideFromQuote(order: OrderRow, snap: Snapshot, now: Date): Decision {
+    const last = snap.price > 0 ? D.round(D.dec(snap.price), D.PRICE_DP) : null;
+    const limit = optDec(order.limitPrice);
+    const stop = optDec(order.stopPrice);
+    switch (order.type) {
+      case "market":
+        return { fill: marketFillPrice(order.side, snap) };
+      case "limit":
+        return { fill: limit ? limitFillFromQuote(order.side, limit, snap) : null };
+      case "stop":
+        return {
+          fill:
+            stop && last && stopTriggered(order.side, stop, last)
+              ? marketFillPrice(order.side, snap)
+              : null,
+        };
+      case "stop_limit": {
+        if (!limit || !stop || !last) return {};
+        if (!order.triggeredAt) {
+          if (!stopTriggered(order.side, stop, last)) return {};
+          return { patch: { triggeredAt: now }, fill: limitFillFromQuote(order.side, limit, snap) };
+        }
+        return { fill: limitFillFromQuote(order.side, limit, snap) };
+      }
+      case "trailing_stop": {
+        if (!last) return {};
+        const prev = optDec(order.watermark) ?? last;
+        const mark = nextWatermark(order.side, prev, last);
+        const trigger = trailingStopPrice(order.side, mark, trailOf(order));
+        const patch =
+          D.cmp(mark, prev) !== 0
+            ? { watermark: D.price(mark), stopPrice: D.price(trigger) }
+            : undefined;
+        return {
+          patch,
+          fill: stopTriggered(order.side, trigger, last) ? marketFillPrice(order.side, snap) : null,
+        };
+      }
+    }
+  }
+
+  /**
+   * Walks 1-minute bars since the order became active, so moves between polls aren't missed.
+   * Bars are visited in order; a trailing stop's mark only moves after a bar fails to trigger it.
+   */
+  private decideFromBars(order: OrderRow, bars: Bar[], now: Date): Decision {
+    const from = (order.activatedAt ?? order.createdAt).getTime() / 1000;
+    const limit = optDec(order.limitPrice);
+    const stop = optDec(order.stopPrice);
+    let mark = optDec(order.watermark);
+    let triggered = Boolean(order.triggeredAt);
+    const patch: Partial<NewOrder> = {};
+    for (const bar of bars) {
+      if (bar.t < from) continue;
+      switch (order.type) {
+        case "limit": {
+          const fill = limit ? limitFillFromBar(order.side, limit, bar) : null;
+          if (fill) return { fill };
+          break;
+        }
+        case "stop": {
+          const fill = stop ? stopFillFromBar(order.side, stop, bar) : null;
+          if (fill) return { fill };
+          break;
+        }
+        case "stop_limit": {
+          if (!limit || !stop) break;
+          if (!triggered && stopTouchedByBar(order.side, stop, bar)) {
+            triggered = true;
+            patch.triggeredAt = now;
+          }
+          const fill = triggered ? limitFillFromBar(order.side, limit, bar) : null;
+          if (fill) return { fill, patch };
+          break;
+        }
+        case "trailing_stop": {
+          if (!mark) break;
+          const trigger = trailingStopPrice(order.side, mark, trailOf(order));
+          const fill = stopFillFromBar(order.side, trigger, bar);
+          if (fill) return { fill };
+          mark = nextWatermark(order.side, mark, D.dec(order.side === "sell" ? bar.h : bar.l));
+          break;
+        }
+      }
+    }
+    if (
+      order.type === "trailing_stop" &&
+      mark &&
+      order.watermark &&
+      D.cmp(mark, D.dec(order.watermark)) !== 0
+    ) {
+      patch.watermark = D.price(mark);
+      patch.stopPrice = D.price(trailingStopPrice(order.side, mark, trailOf(order)));
+    }
+    return Object.keys(patch).length ? { patch } : {};
+  }
+
+  /** Applies a decision: persists moved stops/triggers, then fills. True when it filled. */
+  private async apply(order: OrderRow, d: Decision): Promise<boolean> {
+    if (d.patch && Object.keys(d.patch).length) {
+      await this.db
+        .update(orders)
+        .set(d.patch)
+        .where(and(eq(orders.id, order.id), eq(orders.status, "open")));
+    }
+    if (!d.fill) return false;
+    return (await this.fill(order.id, d.fill))?.status === "filled";
+  }
+
+  private process(order: OrderRow, snap: Snapshot, now: Date) {
+    return this.apply(order, this.decideFromQuote(order, snap, now));
   }
 
   // -------------------------------------------------------------------------------------------
   // Filling
   // -------------------------------------------------------------------------------------------
 
-  private fillPriceFromQuote(order: OrderRow, snap: Snapshot): FillPrice | null {
-    if (order.type === "market") return marketFillPrice(order.side, snap);
-    const limit = optDec(order.limitPrice);
-    return limit ? limitFillFromQuote(order.side, limit, snap) : null;
-  }
-
   /**
-   * Executes one order at `fp` in a single transaction: fill row, ledger entry, cash, position
-   * and order status. Idempotent: an order that's no longer open is left alone.
+   * Executes one order at `fp` in a single transaction: fill row, ledger entry, cash, position,
+   * order status, and the knock-on effects (bracket exits start working, OCO siblings cancel).
+   * Idempotent: an order that's no longer open is left alone.
    */
   async fill(orderId: string, fp: FillPrice): Promise<OrderRow | null> {
     const now = this.clock();
@@ -374,6 +721,11 @@ export class TradingEngine {
           .set({ status: "rejected", rejectReason: reason, closedAt: now, reservedCash: "0" })
           .where(eq(orders.id, order.id))
           .returning();
+        // A bracket entry that never filled takes its waiting exits with it.
+        await tx
+          .update(orders)
+          .set({ status: "canceled", closedAt: now })
+          .where(and(eq(orders.parentId, order.id), eq(orders.status, "held")));
         return r ?? null;
       };
 
@@ -425,30 +777,22 @@ export class TradingEngine {
         accountId: account.id,
         kind: order.side,
         amount: D.cash(order.side === "buy" ? D.neg(amount) : amount),
-        note: `${order.side === "buy" ? "Bought" : "Sold"} ${D.qty(qty).replace(/\.?0+$/, "")} ${order.symbol} @ ${D.price(fp.price)}`,
+        note: `${order.side === "buy" ? "Bought" : "Sold"} ${fmtQty(qty)} ${order.symbol} @ ${D.price(fp.price)}`,
         createdAt: now,
       });
       await tx
         .update(paperAccounts)
         .set({ cash: D.cash(newCash) })
         .where(eq(paperAccounts.id, account.id));
+      const posValues = {
+        qty: D.qty(next.qty),
+        avgCost: D.toFixed(next.avgCost, 6),
+        realizedPnl: D.cash(next.realizedPnl),
+      };
       await tx
         .insert(positions)
-        .values({
-          accountId: account.id,
-          symbol: order.symbol,
-          qty: D.qty(next.qty),
-          avgCost: D.toFixed(next.avgCost, 6),
-          realizedPnl: D.cash(next.realizedPnl),
-        })
-        .onConflictDoUpdate({
-          target: [positions.accountId, positions.symbol],
-          set: {
-            qty: D.qty(next.qty),
-            avgCost: D.toFixed(next.avgCost, 6),
-            realizedPnl: D.cash(next.realizedPnl),
-          },
-        });
+        .values({ accountId: account.id, symbol: order.symbol, ...posValues })
+        .onConflictDoUpdate({ target: [positions.accountId, positions.symbol], set: posValues });
       const [filled] = await tx
         .update(orders)
         .set({
@@ -462,6 +806,25 @@ export class TradingEngine {
         })
         .where(eq(orders.id, order.id))
         .returning();
+
+      // One exit filled: the other side of the pair is no longer needed.
+      if (order.ocoGroup) {
+        await tx
+          .update(orders)
+          .set({ status: "canceled", closedAt: now, reservedCash: "0" })
+          .where(
+            and(
+              eq(orders.ocoGroup, order.ocoGroup),
+              ne(orders.id, order.id),
+              inArray(orders.status, [...LIVE]),
+            ),
+          );
+      }
+      // Entry filled: its exits start working, sized to what was actually bought.
+      await tx
+        .update(orders)
+        .set({ status: "open", qty: D.qty(qty), activatedAt: now })
+        .where(and(eq(orders.parentId, order.id), eq(orders.status, "held")));
       return filled ?? null;
     });
   }
@@ -481,7 +844,7 @@ export class TradingEngine {
     this.timer = null;
   }
 
-  /** One pass: expire, fill what's fillable, record equity. Safe to call concurrently. */
+  /** One pass: expire, fill what's fillable, record equity, apply corporate actions. */
   async tick(): Promise<{ filled: number; expired: number }> {
     if (this.ticking) return { filled: 0, expired: 0 };
     this.ticking = true;
@@ -492,6 +855,25 @@ export class TradingEngine {
         .set({ status: "expired", closedAt: now, reservedCash: "0" })
         .where(and(eq(orders.status, "open"), lte(orders.expiresAt, now)))
         .returning({ id: orders.id });
+      if (expired.length) {
+        await this.db
+          .update(orders)
+          .set({ status: "canceled", closedAt: now })
+          .where(
+            and(
+              inArray(
+                orders.parentId,
+                expired.map((e) => e.id),
+              ),
+              eq(orders.status, "held"),
+            ),
+          );
+      }
+
+      if (now.getTime() - this.lastCorporateActions >= CORPORATE_ACTIONS_MS) {
+        this.lastCorporateActions = now.getTime();
+        await applyCorporateActions(this.db, this.market, now, this.log);
+      }
 
       const status = await this.market.status();
       let filled = 0;
@@ -520,33 +902,37 @@ export class TradingEngine {
       Object.assign(snaps, await this.market.snapshots(symbols.slice(i, i + 50)));
     }
 
-    const stillOpen: OrderRow[] = [];
+    const done = new Set<string>();
     for (const order of open) {
       const snap = snaps[order.symbol];
-      const fp = snap ? this.fillPriceFromQuote(order, snap) : null;
-      if (fp && (await this.fill(order.id, fp))?.status === "filled") filled++;
-      else stillOpen.push(order);
+      if (snap && (await this.process(order, snap, now))) {
+        filled++;
+        done.add(order.id);
+      }
     }
 
-    // Reconcile limit orders against 1-minute bars, so crossings between polls still fill.
     if (now.getTime() - this.lastBarCheck >= BAR_CHECK_MS) {
       this.lastBarCheck = now.getTime();
-      filled += await this.fillFromBars(
-        stillOpen.filter((o) => o.type === "limit"),
-        now,
-      );
+      filled += await this.reconcileWithBars(now, done);
     }
     return filled;
   }
 
-  private async fillFromBars(limitOrders: OrderRow[], now: Date): Promise<number> {
+  /** Re-reads still-open price-triggered orders and checks them against 1-minute bars. */
+  private async reconcileWithBars(now: Date, skip: Set<string>): Promise<number> {
+    const pending = (
+      await this.db
+        .select()
+        .from(orders)
+        .where(and(eq(orders.status, "open"), notInArray(orders.type, ["market"])))
+    ).filter((o) => !skip.has(o.id));
     let filled = 0;
     const bySymbol = new Map<string, OrderRow[]>();
-    for (const o of limitOrders) bySymbol.set(o.symbol, [...(bySymbol.get(o.symbol) ?? []), o]);
+    for (const o of pending) bySymbol.set(o.symbol, [...(bySymbol.get(o.symbol) ?? []), o]);
     for (const [symbol, list] of bySymbol) {
-      const earliest = Math.min(...list.map((o) => o.createdAt.getTime()));
+      const earliest = Math.min(...list.map((o) => (o.activatedAt ?? o.createdAt).getTime()));
       const start = new Date(Math.max(earliest, now.getTime() - 24 * 3600_000));
-      let bars: Awaited<ReturnType<MarketService["provider"]["bars"]>>;
+      let bars: Bar[];
       try {
         bars = await this.market.provider.bars(symbol, "1Min", start, now);
       } catch (err) {
@@ -554,21 +940,34 @@ export class TradingEngine {
         continue;
       }
       for (const order of list) {
-        const limit = optDec(order.limitPrice);
-        if (!limit) continue;
-        // Only bars that start after the order existed can fill it.
-        const placed = order.createdAt.getTime() / 1000;
-        for (const bar of bars) {
-          if (bar.t < placed) continue;
-          const fp = limitFillFromBar(order.side, limit, bar);
-          if (fp) {
-            if ((await this.fill(order.id, fp))?.status === "filled") filled++;
-            break;
-          }
-        }
+        // A sibling may have filled (and cancelled this one) earlier in the loop.
+        const [current] = await this.db.select().from(orders).where(eq(orders.id, order.id));
+        if (current?.status !== "open") continue;
+        if (await this.apply(current, this.decideFromBars(current, bars, now))) filled++;
       }
     }
     return filled;
+  }
+
+  async listOrders(
+    userId: string,
+    opts: { status?: "open" | "closed"; symbol?: string; limit?: number },
+  ) {
+    const account = await this.accountFor(userId);
+    const rows = await this.db
+      .select()
+      .from(orders)
+      .where(
+        and(
+          eq(orders.accountId, account.id),
+          opts.status === "open" ? inArray(orders.status, [...LIVE]) : undefined,
+          opts.status === "closed" ? notInArray(orders.status, [...LIVE]) : undefined,
+          opts.symbol ? eq(orders.symbol, normalizeSymbol(opts.symbol)) : undefined,
+        ),
+      )
+      .orderBy(desc(orders.createdAt))
+      .limit(Math.min(opts.limit ?? 100, 500));
+    return rows.map((r) => toOrderDto(r));
   }
 
   // -------------------------------------------------------------------------------------------
@@ -631,27 +1030,6 @@ export class TradingEngine {
       totalPnlPct: start > 0 ? (v.equity - start) / start : 0,
       positions: v.list.sort((a, b) => (b.marketValue ?? 0) - (a.marketValue ?? 0)),
     };
-  }
-
-  async listOrders(
-    userId: string,
-    opts: { status?: "open" | "closed"; symbol?: string; limit?: number },
-  ) {
-    const account = await this.accountFor(userId);
-    const rows = await this.db
-      .select()
-      .from(orders)
-      .where(
-        and(
-          eq(orders.accountId, account.id),
-          opts.status === "open" ? eq(orders.status, "open") : undefined,
-          opts.status === "closed" ? ne(orders.status, "open") : undefined,
-          opts.symbol ? eq(orders.symbol, normalizeSymbol(opts.symbol)) : undefined,
-        ),
-      )
-      .orderBy(desc(orders.createdAt))
-      .limit(Math.min(opts.limit ?? 100, 500));
-    return rows.map(toOrderDto);
   }
 
   async listFills(userId: string, opts: { symbol?: string; limit?: number }): Promise<Fill[]> {

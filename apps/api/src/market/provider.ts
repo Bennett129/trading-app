@@ -14,7 +14,29 @@ export interface MarketDataProvider {
   /** Latest price data; unknown symbols are simply missing from the result. */
   snapshots(symbols: string[]): Promise<Record<string, Snapshot>>;
   marketStatus(now?: Date): Promise<MarketStatus>;
+  /** Splits and cash dividends with an ex-date in [start, end] (YYYY-MM-DD). */
+  corporateActions(symbols: string[], start: string, end: string): Promise<CorporateAction[]>;
 }
+
+export type CorporateAction =
+  | {
+      id: string;
+      kind: "split";
+      symbol: string;
+      exDate: string;
+      /** Shares after / shares before: 10 for a 10-for-1 split, 0.1 for a 1-for-10 reverse split. */
+      newRate: number;
+      oldRate: number;
+    }
+  | {
+      id: string;
+      kind: "dividend";
+      symbol: string;
+      exDate: string;
+      payableDate: string;
+      /** Cash per share. */
+      rate: number;
+    };
 
 export class ProviderError extends Error {
   constructor(

@@ -84,10 +84,25 @@ export function PositionsTable({ positions }: { positions: Position[] }) {
   );
 }
 
-function describeOrder(o: Order) {
+const usd = (v: string | null) => `$${formatPrice(Number(v))}`;
+
+export function describeOrder(o: Order) {
   const amount = o.notional ? formatUsd(o.notional) : `${trim(o.qty)} sh`;
-  const how = o.type === "limit" ? `limit $${formatPrice(Number(o.limitPrice))}` : "market";
-  return { amount, how };
+  const trail = o.trailPercent ? `${trim(o.trailPercent)}%` : usd(o.trailPrice);
+  const how = {
+    market: "market",
+    limit: `limit ${usd(o.limitPrice)}`,
+    stop: `stop ${usd(o.stopPrice)}`,
+    stop_limit: `stop ${usd(o.stopPrice)} → limit ${usd(o.limitPrice)}${o.triggeredAt ? " (triggered)" : ""}`,
+    trailing_stop: `trailing ${trail} · stop now ${usd(o.stopPrice)}`,
+  }[o.type];
+  let role: string | null = null;
+  if (o.orderClass === "bracket") {
+    role = !o.parentId ? "bracket entry" : o.type === "limit" ? "take-profit" : "stop-loss";
+  } else if (o.orderClass === "oco") {
+    role = o.type === "limit" ? "OCO take-profit" : "OCO stop-loss";
+  }
+  return { amount, how, role };
 }
 
 export function OpenOrdersTable({
@@ -116,7 +131,7 @@ export function OpenOrdersTable({
         </thead>
         <tbody className="divide-y">
           {orders.map((o) => {
-            const { amount, how } = describeOrder(o);
+            const { amount, how, role } = describeOrder(o);
             const busy = cancel.isPending && cancel.variables === o.id;
             return (
               <tr key={o.id}>
@@ -135,6 +150,16 @@ export function OpenOrdersTable({
                     {o.side}
                   </span>{" "}
                   <span className="num">{amount}</span> <span className="text-muted">· {how}</span>
+                  {role && (
+                    <span className="ml-2 rounded bg-surface-2 px-1.5 py-0.5 text-[0.7rem] text-muted">
+                      {role}
+                    </span>
+                  )}
+                  {o.status === "held" && (
+                    <span className="ml-2 rounded bg-accent/10 px-1.5 py-0.5 text-[0.7rem] text-accent">
+                      waits for entry
+                    </span>
+                  )}
                 </td>
                 <td className={cn(td, "text-muted")}>{when.format(new Date(o.createdAt))}</td>
                 <td className={cn(td, "text-muted")}>

@@ -10,6 +10,7 @@ import {
   HistogramSeries,
   type IChartApi,
   type ISeriesApi,
+  LineStyle,
   type MouseEventParams,
   type Time,
   type UTCTimestamp,
@@ -19,6 +20,12 @@ import { cn } from "@/lib/cn";
 import { formatPrice, formatVolume, trendClass } from "@/lib/format";
 
 export type ChartStyle = "area" | "candles";
+
+export interface ChartLine {
+  price: number;
+  label: string;
+  tone: "up" | "down" | "neutral";
+}
 
 interface Palette {
   text: string;
@@ -80,11 +87,14 @@ export function PriceChart({
   timeframe,
   style,
   className,
+  lines = [],
 }: {
   bars: Bar[];
   timeframe: Timeframe;
   style: ChartStyle;
   className?: string;
+  /** Horizontal lines for working orders (limits, stops, exits). */
+  lines?: ChartLine[];
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
@@ -202,12 +212,22 @@ export function PriceChart({
       price = s;
     }
     chart.priceScale("right").applyOptions({ scaleMargins: { top: 0.08, bottom: 0.22 } });
+    for (const line of lines) {
+      price.createPriceLine({
+        price: line.price,
+        title: line.label,
+        color: line.tone === "up" ? p.up : line.tone === "down" ? p.down : p.text,
+        lineWidth: 1,
+        lineStyle: LineStyle.Dashed,
+        axisLabelVisible: true,
+      });
+    }
 
     priceRef.current = price;
     volumeRef.current = volume;
     barsByTime.current = new Map(bars.map((b) => [toChartTime(b.t), b]));
     chart.timeScale().fitContent();
-  }, [bars, style, intraday, themeTick]);
+  }, [bars, style, intraday, themeTick, lines]);
 
   const shown = hover?.bar ?? bars.at(-1);
 

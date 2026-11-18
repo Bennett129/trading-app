@@ -4,6 +4,8 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import {
   type Asset,
   formatUsd,
+  ORDER_TYPE_LABEL,
+  ORDER_TYPES,
   type Order,
   type OrderSide,
   type OrderType,
@@ -115,39 +117,145 @@ function Field({
   );
 }
 
+type TrailMode = "percent" | "dollars";
+
+const TYPE_HINT: Record<OrderType, string> = {
+  market: "Fills right away at the best available price.",
+  limit: "Fills only at your price or better.",
+  stop: "Becomes a market order once the price reaches the stop.",
+  stop_limit: "Becomes a limit order once the price reaches the stop.",
+  trailing_stop: "A stop that follows the price by a fixed distance.",
+};
+
+/** One sentence describing the order, for the review step. */
+function describe(o: PlaceOrder, symbol: string): string {
+  const amount = o.notional
+    ? `$${o.notional} of`
+    : `${trimZeros(o.qty ?? "0")} ${o.qty === "1" ? "share" : "shares"} of`;
+  const verb = o.side === "buy" ? "Buy" : "Sell";
+  if (o.orderClass === "oco") {
+    return `Sell ${amount} ${symbol} at $${o.takeProfit?.limitPrice} (take-profit) or if it falls to $${o.stopLoss?.stopPrice} (stop-loss), whichever comes first.`;
+  }
+  const how: Record<OrderType, string> = {
+    market: "at market",
+    limit: `with a limit of $${o.limitPrice}`,
+    stop: `if the price reaches $${o.stopPrice}`,
+    stop_limit: `if the price reaches $${o.stopPrice}, with a limit of $${o.limitPrice}`,
+    trailing_stop: `with a trailing stop ${o.trailPercent ? `${o.trailPercent}%` : `$${o.trailPrice}`} ${o.side === "sell" ? "below the high" : "above the low"}`,
+  };
+  const tif = o.type === "market" ? "" : o.tif === "gtc" ? ", until cancelled" : ", today only";
+  const exits =
+    o.orderClass === "bracket"
+      ? ` Then sell at $${o.takeProfit?.limitPrice} to take profit or $${o.stopLoss?.stopPrice} to limit the loss.`
+      : "";
+  return `${verb} ${amount} ${symbol} ${how[o.type]}${tif}.${exits}`;
+}
+
 export function OrderTicket({ asset, lastPrice }: { asset: Asset; lastPrice: number | null }) {
-  const ids = { amount: useId(), limit: useId(), tif: useId() };
+  const ids = {
+    amount: useId(),
+    type: useId(),
+    limit: useId(),
+    stop: useId(),
+    trail: useId(),
+    tif: useId(),
+    exits: useId(),
+    tp: useId(),
+    sl: useId(),
+  };
   const [side, setSide] = useState<OrderSide>("buy");
   const [type, setType] = useState<OrderType>("market");
   const [mode, setMode] = useState<AmountMode>("shares");
   const [amount, setAmount] = useState("");
   const [limit, setLimit] = useState("");
+  const [stop, setStop] = useState("");
+  const [trailMode, setTrailMode] = useState<TrailMode>("percent");
+  const [trail, setTrail] = useState("5");
   const [tif, setTif] = useState<TimeInForce>("day");
+  const [exits, setExits] = useState(false);
+  const [tp, setTp] = useState("");
+  const [sl, setSl] = useState("");
   const [step, setStep] = useState<"edit" | "review">("edit");
   const [result, setResult] = useState<Order | null>(null);
   const [clientOrderId, setClientOrderId] = useState(() => crypto.randomUUID());
 
-  // Seed the limit with the current price the first time it's needed.
+  const isOco = side === "sell" && exits;
+  const isBracket = side === "buy" && exits;
+  const showType = !isOco;
+  const needsLimit = !isOco && (type === "limit" || type === "stop_limit");
+  const needsStop = !isOco && (type === "stop" || type === "stop_limit");
+  const needsTrail = !isOco && type === "trailing_stop";
+  const dollarsAllowed = type === "market" && !exits;
+  const hasTif = isOco || type !== "market";
+
+  // Brackets only work with market or limit entries.
   useEffect(() => {
-    if (type === "limit" && !limit && lastPrice) setLimit(lastPrice.toFixed(2));
-  }, [type, limit, lastPrice]);
-  // Dollar amounts only apply to market orders.
+    if (isBracket && type !== "market" && type !== "limit") setType("market");
+  }, [isBracket, type]);
   useEffect(() => {
-    if (type === "limit" && mode === "dollars") setMode("shares");
-  }, [type, mode]);
+    if (!dollarsAllowed && mode === "dollars") setMode("shares");
+  }, [dollarsAllowed, mode]);
+  // Seed price fields from the current price the first time they're needed.
+  useEffect(() => {
+    if (!lastPrice) return;
+    const at = (f: number) => (lastPrice * f).toFixed(2);
+    if (needsLimit && !limit) setLimit(at(1));
+    if (needsStop && !stop) setStop(at(side === "sell" ? 0.95 : 1.05));
+    if (exits && !tp) setTp(at(1.05));
+    if (exits && !sl) setSl(at(0.95));
+  }, [lastPrice, needsLimit, needsStop, exits, side, limit, stop, tp, sl]);
 
   const order: PlaceOrder | null = useMemo(() => {
     if (!isPositiveDecimal(amount)) return null;
-    if (type === "limit" && !isPositiveDecimal(limit)) return null;
-    return {
+    const base = {
       symbol: asset.symbol,
       side,
-      type,
-      tif: type === "limit" ? tif : "day",
       ...(mode === "dollars" ? { notional: amount.trim() } : { qty: amount.trim() }),
-      ...(type === "limit" ? { limitPrice: limit.trim() } : {}),
     };
-  }, [asset.symbol, side, type, mode, amount, limit, tif]);
+    if (exits && (!isPositiveDecimal(tp) || !isPositiveDecimal(sl))) return null;
+    const exitLegs = exits
+      ? { takeProfit: { limitPrice: tp.trim() }, stopLoss: { stopPrice: sl.trim() } }
+      : {};
+    if (isOco) {
+      return { ...base, type: "limit", orderClass: "oco", tif, ...exitLegs };
+    }
+    if (needsLimit && !isPositiveDecimal(limit)) return null;
+    if (needsStop && !isPositiveDecimal(stop)) return null;
+    if (needsTrail && !isPositiveDecimal(trail)) return null;
+    return {
+      ...base,
+      type,
+      orderClass: isBracket ? "bracket" : "simple",
+      tif: type === "market" ? "day" : tif,
+      ...(needsLimit ? { limitPrice: limit.trim() } : {}),
+      ...(needsStop ? { stopPrice: stop.trim() } : {}),
+      ...(needsTrail
+        ? trailMode === "percent"
+          ? { trailPercent: trail.trim() }
+          : { trailPrice: trail.trim() }
+        : {}),
+      ...exitLegs,
+    };
+  }, [
+    asset.symbol,
+    side,
+    type,
+    mode,
+    amount,
+    limit,
+    stop,
+    trail,
+    trailMode,
+    tif,
+    exits,
+    tp,
+    sl,
+    isOco,
+    isBracket,
+    needsLimit,
+    needsStop,
+    needsTrail,
+  ]);
   const debounced = useDebounced(order, 250);
 
   const preview = useQuery({
@@ -180,6 +288,13 @@ export function OrderTicket({ asset, lastPrice }: { asset: Asset; lastPrice: num
   const canReview = Boolean(order && p && !blockingError && !preview.isFetching);
   const sideTone = (s: OrderSide) => (s === "buy" ? "text-up" : "text-down");
   const verb = side === "buy" ? "Buy" : "Sell";
+  const priceLabel = isOco
+    ? "Take-profit"
+    : type === "market"
+      ? "Est. price"
+      : needsLimit
+        ? "Limit price"
+        : "Est. trigger";
 
   return (
     <section aria-labelledby="ticket-h" className="rounded-xl border bg-surface p-4">
@@ -209,16 +324,31 @@ export function OrderTicket({ asset, lastPrice }: { asset: Asset; lastPrice: num
               { id: "sell", label: "Sell" },
             ]}
           />
-          <Segment
-            label="Order type"
-            value={type}
-            onChange={setType}
-            options={[
-              { id: "market", label: "Market" },
-              { id: "limit", label: "Limit" },
-            ]}
-          />
-          {type === "market" && (
+
+          {showType && (
+            <div>
+              <label htmlFor={ids.type} className="mb-1 block text-xs font-medium text-muted">
+                Order type
+              </label>
+              <select
+                id={ids.type}
+                value={type}
+                onChange={(e) => setType(e.target.value as OrderType)}
+                className="h-10 w-full rounded-lg border bg-surface-2 px-3 text-sm"
+              >
+                {ORDER_TYPES.filter((t) => !isBracket || t === "market" || t === "limit").map(
+                  (t) => (
+                    <option key={t} value={t}>
+                      {ORDER_TYPE_LABEL[t]}
+                    </option>
+                  ),
+                )}
+              </select>
+              <p className="mt-1 text-xs text-muted">{TYPE_HINT[type]}</p>
+            </div>
+          )}
+
+          {dollarsAllowed && (
             <Segment
               label="Amount in"
               value={mode}
@@ -247,40 +377,121 @@ export function OrderTicket({ asset, lastPrice }: { asset: Asset; lastPrice: num
                   : "Whole shares only"
             }
           />
-          {type === "limit" && (
-            <>
+
+          {needsStop && (
+            <Field
+              id={ids.stop}
+              label="Stop price"
+              prefix="$"
+              value={stop}
+              onChange={(e) => setStop(e.target.value)}
+              hint={
+                side === "sell"
+                  ? "Triggers if the price falls to this."
+                  : "Triggers if the price rises to this."
+              }
+            />
+          )}
+          {needsLimit && (
+            <Field
+              id={ids.limit}
+              label="Limit price"
+              prefix="$"
+              value={limit}
+              onChange={(e) => setLimit(e.target.value)}
+              hint={
+                side === "buy" ? "Fills at this price or lower." : "Fills at this price or higher."
+              }
+            />
+          )}
+          {needsTrail && (
+            <div className="space-y-2">
+              <Segment
+                label="Trail by"
+                value={trailMode}
+                onChange={(m) => {
+                  setTrailMode(m);
+                  setTrail(m === "percent" ? "5" : lastPrice ? (lastPrice * 0.05).toFixed(2) : "");
+                }}
+                options={[
+                  { id: "percent", label: "Percent" },
+                  { id: "dollars", label: "Dollars" },
+                ]}
+              />
               <Field
-                id={ids.limit}
-                label="Limit price"
-                prefix="$"
-                value={limit}
-                onChange={(e) => setLimit(e.target.value)}
+                id={ids.trail}
+                label={trailMode === "percent" ? "Trail (%)" : "Trail (USD)"}
+                prefix={trailMode === "dollars" ? "$" : undefined}
+                value={trail}
+                onChange={(e) => setTrail(e.target.value)}
                 hint={
-                  side === "buy"
-                    ? "Fills at this price or lower."
-                    : "Fills at this price or higher."
+                  side === "sell"
+                    ? "The stop sits this far below the highest price since you placed it."
+                    : "The stop sits this far above the lowest price since you placed it."
                 }
               />
-              <div>
-                <label htmlFor={ids.tif} className="mb-1 block text-xs font-medium text-muted">
-                  Good for
-                </label>
-                <select
-                  id={ids.tif}
-                  value={tif}
-                  onChange={(e) => setTif(e.target.value as TimeInForce)}
-                  className="h-10 w-full rounded-lg border bg-surface-2 px-3 text-sm"
-                >
-                  <option value="day">Today (expires at 4pm ET)</option>
-                  <option value="gtc">Until cancelled</option>
-                </select>
-              </div>
-            </>
+            </div>
+          )}
+
+          <label htmlFor={ids.exits} className="flex cursor-pointer items-start gap-2 text-sm">
+            <input
+              id={ids.exits}
+              type="checkbox"
+              checked={exits}
+              onChange={(e) => setExits(e.target.checked)}
+              className="mt-0.5 size-4 accent-(--accent)"
+            />
+            <span>
+              {side === "buy"
+                ? "Add take-profit and stop-loss"
+                : "Exit plan: take-profit or stop-loss"}
+              <span className="block text-xs text-muted">
+                {side === "buy"
+                  ? "Bracket order: both exits are placed once the buy fills."
+                  : "One-cancels-other: whichever fills first cancels the other."}
+              </span>
+            </span>
+          </label>
+          {exits && (
+            <div className="grid grid-cols-2 gap-2">
+              <Field
+                id={ids.tp}
+                label="Take-profit"
+                prefix="$"
+                value={tp}
+                onChange={(e) => setTp(e.target.value)}
+              />
+              <Field
+                id={ids.sl}
+                label="Stop-loss"
+                prefix="$"
+                value={sl}
+                onChange={(e) => setSl(e.target.value)}
+              />
+            </div>
+          )}
+
+          {hasTif && (
+            <div>
+              <label htmlFor={ids.tif} className="mb-1 block text-xs font-medium text-muted">
+                Good for
+              </label>
+              <select
+                id={ids.tif}
+                value={tif}
+                onChange={(e) => setTif(e.target.value as TimeInForce)}
+                className="h-10 w-full rounded-lg border bg-surface-2 px-3 text-sm"
+              >
+                <option value="day">Today (expires at 4pm ET)</option>
+                <option value="gtc">Until cancelled</option>
+              </select>
+              {isBracket && <p className="mt-1 text-xs text-muted">Exits stay until cancelled.</p>}
+            </div>
           )}
 
           <dl className="space-y-1 rounded-lg bg-surface-2/60 p-3 text-sm">
             <div className="flex justify-between">
-              <dt className="text-muted">{type === "limit" ? "Limit price" : "Est. price"}</dt>
+              <dt className="text-muted">{priceLabel}</dt>
               <dd className="num">{p ? `$${formatPrice(Number(p.estPrice))}` : "—"}</dd>
             </div>
             {mode === "dollars" && (
@@ -326,22 +537,7 @@ export function OrderTicket({ asset, lastPrice }: { asset: Asset; lastPrice: num
         </form>
       ) : (
         <div className="space-y-3">
-          <p className="text-sm">
-            <span className={cn("font-semibold", sideTone(side))}>{verb}</span>{" "}
-            {mode === "dollars" ? (
-              <>
-                <span className="num font-semibold">{formatUsd(amount)}</span> of
-              </>
-            ) : (
-              <>
-                <span className="num font-semibold">{trimZeros(amount)}</span>{" "}
-                {Number(amount) === 1 ? "share" : "shares"} of
-              </>
-            )}{" "}
-            <span className="font-mono font-semibold">{asset.symbol}</span>{" "}
-            {type === "market" ? "at market" : `with a limit of $${limit}`}
-            {type === "limit" && (tif === "gtc" ? ", until cancelled" : ", today only")}.
-          </p>
+          <p className="text-sm">{order ? describe(order, asset.symbol) : ""}</p>
           <dl className="space-y-1 rounded-lg bg-surface-2/60 p-3 text-sm">
             <div className="flex justify-between font-medium">
               <dt>{side === "buy" ? "Est. cost" : "Est. proceeds"}</dt>
@@ -403,11 +599,13 @@ export function OrderTicket({ asset, lastPrice }: { asset: Asset; lastPrice: num
           )}
           <span>
             {result.status === "filled"
-              ? `${result.side === "buy" ? "Bought" : "Sold"} ${trimZeros(result.filledQty)} ${result.symbol} at $${formatPrice(Number(result.avgFillPrice))}.`
+              ? `${result.side === "buy" ? "Bought" : "Sold"} ${trimZeros(result.filledQty)} ${result.symbol} at $${formatPrice(Number(result.avgFillPrice))}.${result.legs?.some((l) => l.status === "open") ? " Your exits are now working." : ""}`
               : result.status === "open"
                 ? result.type === "market"
                   ? "Order queued. It will fill when the market opens."
-                  : "Order placed. It will fill if the price reaches your limit."
+                  : result.orderClass === "oco"
+                    ? "Exit plan placed. Whichever side fills first cancels the other."
+                    : "Order placed. It will fill when its price is reached."
                 : `Order ${result.status}${result.rejectReason ? `: ${result.rejectReason}` : "."}`}
           </span>
         </p>

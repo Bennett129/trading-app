@@ -8,7 +8,7 @@ import {
   type Snapshot,
   type Timeframe,
 } from "@trading/shared";
-import { type MarketDataProvider, ProviderError } from "./provider.js";
+import { type CorporateAction, type MarketDataProvider, ProviderError } from "./provider.js";
 
 const DATA_URL = "https://data.alpaca.markets";
 /** Assets, clock and calendar come from the trading API; paper keys work for these reads. */
@@ -156,6 +156,15 @@ export class AlpacaProvider implements MarketDataProvider {
     return out;
   }
 
+  corporateActions(symbols: string[], start: string, end: string) {
+    return fetchAlpacaCorporateActions(
+      <T>(path: string, params: Record<string, string>) => this.get<T>(DATA_URL, path, params),
+      symbols,
+      start,
+      end,
+    );
+  }
+
   async marketStatus(now = new Date()): Promise<MarketStatus> {
     const today = nyParts(now).date;
     const [clock, calendar] = await Promise.all([
@@ -194,4 +203,73 @@ export function cleanName(name: string): string {
     .replace(/\s+(Common Stock|Ordinary Shares|Common Shares|Shares of Beneficial Interest)$/i, "")
     .replace(/\s+(American Depositary Shares?|ADS)\b.*$/i, " ADR")
     .trim();
+}
+
+interface AlpacaSplit {
+  id: string;
+  symbol: string;
+  ex_date: string;
+  new_rate: number;
+  old_rate: number;
+}
+interface AlpacaDividend {
+  id: string;
+  symbol: string;
+  ex_date: string;
+  payable_date: string;
+  rate: number;
+}
+
+/** Corporate actions endpoint (paged). Split from the class to keep the class readable. */
+export async function fetchAlpacaCorporateActions(
+  get: <T>(path: string, params: Record<string, string>) => Promise<T>,
+  symbols: string[],
+  start: string,
+  end: string,
+): Promise<CorporateAction[]> {
+  const out: CorporateAction[] = [];
+  for (let i = 0; i < symbols.length; i += 100) {
+    let pageToken: string | undefined;
+    for (let page = 0; page < 20; page++) {
+      const res = await get<{
+        corporate_actions: {
+          forward_splits?: AlpacaSplit[];
+          reverse_splits?: AlpacaSplit[];
+          cash_dividends?: AlpacaDividend[];
+        };
+        next_page_token: string | null;
+      }>("/v1/corporate-actions", {
+        symbols: symbols.slice(i, i + 100).join(","),
+        types: "forward_split,reverse_split,cash_dividend",
+        start,
+        end,
+        limit: "1000",
+        ...(pageToken ? { page_token: pageToken } : {}),
+      });
+      const ca = res.corporate_actions ?? {};
+      for (const s of [...(ca.forward_splits ?? []), ...(ca.reverse_splits ?? [])]) {
+        out.push({
+          id: s.id,
+          kind: "split",
+          symbol: s.symbol,
+          exDate: s.ex_date,
+          newRate: s.new_rate,
+          oldRate: s.old_rate,
+        });
+      }
+      for (const d of ca.cash_dividends ?? []) {
+        out.push({
+          id: d.id,
+          kind: "dividend",
+          symbol: d.symbol,
+          exDate: d.ex_date,
+          payableDate: d.payable_date,
+          rate: d.rate,
+        });
+      }
+      if (!res.next_page_token) break;
+      pageToken = res.next_page_token;
+    }
+  }
+  return out;
 }

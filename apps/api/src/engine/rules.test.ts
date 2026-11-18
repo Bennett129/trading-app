@@ -133,3 +133,38 @@ describe("day order expiry", () => {
     );
   });
 });
+
+describe("stops", () => {
+  const bar = { t: 0, o: 100, h: 101, l: 95, c: 96, v: 1 };
+
+  it("triggers on the right side", async () => {
+    const { stopTriggered } = await import("./rules.js");
+    expect(stopTriggered("sell", D.dec("97"), D.dec("96.5"))).toBe(true);
+    expect(stopTriggered("sell", D.dec("97"), D.dec("97.5"))).toBe(false);
+    expect(stopTriggered("buy", D.dec("105"), D.dec("105"))).toBe(true);
+  });
+
+  it("fills at the stop inside a bar, and at the open on a gap", async () => {
+    const { stopFillFromBar } = await import("./rules.js");
+    expect(stopFillFromBar("sell", D.dec("97"), bar)?.price).toEqual(D.dec("97"));
+    // Opens at 100, below a 102 sell stop: the gap fills at the open (worse than the stop).
+    expect(stopFillFromBar("sell", D.dec("102"), bar)?.price).toEqual(D.dec("100"));
+    expect(stopFillFromBar("sell", D.dec("94"), bar)).toBeNull();
+    expect(stopFillFromBar("buy", D.dec("101"), bar)?.price).toEqual(D.dec("101"));
+    expect(stopFillFromBar("buy", D.dec("99"), bar)?.price).toEqual(D.dec("100"));
+  });
+
+  it("trails by percent or amount and only moves one way", async () => {
+    const { trailingStopPrice, nextWatermark } = await import("./rules.js");
+    const pct = { percent: D.dec("5"), amount: null };
+    expect(D.price(trailingStopPrice("sell", D.dec("200"), pct))).toBe("190.0000");
+    expect(
+      D.price(trailingStopPrice("buy", D.dec("200"), { percent: null, amount: D.dec("3") })),
+    ).toBe("203.0000");
+    let hwm = D.dec("200");
+    hwm = nextWatermark("sell", hwm, D.dec("210"));
+    hwm = nextWatermark("sell", hwm, D.dec("205"));
+    expect(D.price(hwm)).toBe("210.0000");
+    expect(D.price(nextWatermark("buy", D.dec("50"), D.dec("48")))).toBe("48.0000");
+  });
+});

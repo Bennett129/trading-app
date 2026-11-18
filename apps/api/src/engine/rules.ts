@@ -140,3 +140,49 @@ export function reserveFor(
   if (type === "limit" && limit) return amountFor(qty, limit);
   return amountFor(qty, mul(estPrice, dec("1.02")));
 }
+
+// ---------------------------------------------------------------------------------------------
+// Stops and trailing stops
+// ---------------------------------------------------------------------------------------------
+
+/** A sell stop triggers when the price trades at or below the stop; a buy stop at or above. */
+export const stopTriggered = (side: OrderSide, stop: Dec, price: Dec) =>
+  side === "sell" ? cmp(price, stop) <= 0 : cmp(price, stop) >= 0;
+
+/**
+ * Stop orders against a 1-minute bar. A bar that opens through the stop (a gap) fills at the
+ * open, which is worse than the stop: that's how real stops behave.
+ */
+export function stopFillFromBar(side: OrderSide, stop: Dec, bar: Bar): FillPrice | null {
+  const open = dec(bar.o);
+  if (side === "sell") {
+    if (cmp(dec(bar.l), stop) > 0) return null;
+    return { price: round(min(stop, open), PRICE_DP), source: "bar" };
+  }
+  if (cmp(dec(bar.h), stop) < 0) return null;
+  return { price: round(max(stop, open), PRICE_DP), source: "bar" };
+}
+
+/** True when a bar reaches the stop at any point (used to activate stop-limit orders). */
+export const stopTouchedByBar = (side: OrderSide, stop: Dec, bar: Bar) =>
+  side === "sell" ? cmp(dec(bar.l), stop) <= 0 : cmp(dec(bar.h), stop) >= 0;
+
+export interface Trail {
+  percent: Dec | null;
+  amount: Dec | null;
+}
+
+/**
+ * The trigger for a trailing stop: below the high-water mark for sells, above the low-water mark
+ * for buys, by a percent or a fixed amount.
+ */
+export function trailingStopPrice(side: OrderSide, watermark: Dec, trail: Trail): Dec {
+  const distance = trail.percent
+    ? mul(watermark, div(trail.percent, dec("100")))
+    : (trail.amount ?? ZERO);
+  return round(side === "sell" ? sub(watermark, distance) : add(watermark, distance), PRICE_DP);
+}
+
+/** Sells track the highest price seen, buys the lowest. */
+export const nextWatermark = (side: OrderSide, watermark: Dec, price: Dec) =>
+  side === "sell" ? max(watermark, price) : min(watermark, price);

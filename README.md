@@ -64,5 +64,9 @@ database), e.g. `TEST_DATABASE_URL=postgres://trading:trading@localhost:5432/tra
   buying-power reservations, fills at bid/ask with 1-minute-bar reconciliation, day/GTC expiry,
   positions with average cost and realised P&L, an exact decimal ledger, equity snapshots, the
   order ticket and the Portfolio page.
+- **Phase 4:** stop, stop-limit and trailing-stop orders; bracket orders (entry plus take-profit
+  and stop-loss) and one-cancels-other exit pairs; gap-aware stop fills from 1-minute bars;
+  splits and cash dividends from Alpaca applied to positions, open orders and cash; working
+  orders drawn on the stock chart.
 
 > Simulated trading for education. Market data © its providers; not investment advice.

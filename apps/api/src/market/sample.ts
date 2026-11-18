@@ -12,7 +12,7 @@ import {
   TIMEFRAME_MS,
   type Timeframe,
 } from "@trading/shared";
-import type { MarketDataProvider } from "./provider.js";
+import type { CorporateAction, MarketDataProvider } from "./provider.js";
 
 /**
  * Deterministic synthetic prices for running without Alpaca keys (development, demos, tests).
@@ -263,6 +263,11 @@ export class SampleProvider implements MarketDataProvider {
       };
     }
     return out;
+  }
+
+  /** Sample data has no splits or dividends. */
+  async corporateActions(): Promise<CorporateAction[]> {
+    return [];
   }
 
   async marketStatus(now = this.clock()): Promise<MarketStatus> {
