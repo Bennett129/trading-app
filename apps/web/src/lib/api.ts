@@ -4,6 +4,8 @@ export class ApiError extends Error {
   constructor(
     readonly status: number,
     readonly code: string,
+    /** Extra detail some endpoints send, e.g. why company data is unavailable. */
+    readonly reason?: string,
   ) {
     super(`API ${status}: ${code}`);
   }
@@ -20,8 +22,14 @@ export async function getJson<S extends z.ZodType>(
     window.location.assign(`/sign-in?next=${encodeURIComponent(window.location.pathname)}`);
   }
   if (!res.ok) {
-    const body = (await res.json().catch(() => ({}))) as { error?: string };
-    throw new ApiError(res.status, body.error ?? "request_failed");
+    const body = (await res.json().catch(() => ({}))) as {
+      error?: string;
+      message?: string;
+      reason?: string;
+    };
+    const err = new ApiError(res.status, body.error ?? "request_failed", body.reason);
+    if (body.message) err.message = body.message;
+    throw err;
   }
   return schema.parse(await res.json());
 }

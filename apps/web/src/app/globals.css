@@ -18,6 +18,7 @@
 
   --up: #16a34a;
   --down: #dc2626;
+  --warn: #d97706;
 
   --pad: 1rem; /* density-driven spacing */
   --row: 2.5rem;
@@ -33,6 +34,7 @@
   --muted: #8b95a7;
   --up: #22c55e;
   --down: #f87171;
+  --warn: #fbbf24;
   color-scheme: dark;
 }
 
@@ -116,6 +118,7 @@ html[data-font="xl"] {
   --color-accent-fg: var(--accent-fg);
   --color-up: var(--up);
   --color-down: var(--down);
+  --color-warn: var(--warn);
   --color-ring: var(--ring);
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-mono-face), ui-monospace, monospace;

@@ -33,6 +33,16 @@ pnpm dev                 # web on :3000, api on :4000
 Without `ALPACA_KEY_ID`/`ALPACA_SECRET_KEY` the API serves deterministic **sample** prices, and
 the UI labels them as such.
 
+**Company data** (earnings, insiders, analysts, fundamentals, auto support/resistance) comes
+from `market-intel`. Run it in a second terminal and point the API at it:
+
+```bash
+cd ../market-intel && uv run mi serve      # http://localhost:8001
+# trading-app/.env: MARKET_INTEL_URL=http://localhost:8001
+```
+
+Without it the app works normally; the stock page's company panels explain what's missing.
+
 Open http://localhost:3000 and sign in with any email. Without `RESEND_API_KEY` the magic link
 is printed in the API terminal instead of emailed. With Resend's test sender
 (`onboarding@resend.dev`), emails only reach the address that owns the Resend account; verify a
@@ -71,5 +81,9 @@ database), e.g. `TEST_DATABASE_URL=postgres://trading:trading@localhost:5432/tra
 - **Phase 5:** price and trendline alerts (touch or 1-minute close), drawn and dragged on the
   chart; dragging order lines amends the order; in-app notifications for alerts, fills,
   rejections, expiries, dividends and splits, with optional alert emails; the Alerts page.
+- **Phase 6:** market-intel integration: chart layers for your trades, earnings (beat/miss),
+  dividends and splits, analyst up/downgrades, insider buys/sells, auto support/resistance, a
+  trend channel and analyst price targets; Stats/Analysts/Insiders/Events panels; a "Between"
+  summary (return, drawdown, high/low, events) for the range on screen.
 
 > Simulated trading for education. Market data © its providers; not investment advice.

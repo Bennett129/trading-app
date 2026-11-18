@@ -6,6 +6,8 @@ import type { Config } from "./config.js";
 import type { Db } from "./db/client.js";
 import { AlertService, scheduleAlerts } from "./engine/alerts.js";
 import { TradingEngine } from "./engine/trading.js";
+import { IntelClient } from "./intel/client.js";
+import { IntelService } from "./intel/service.js";
 import { AlpacaProvider } from "./market/alpaca.js";
 import { ProviderError } from "./market/provider.js";
 import { SampleProvider } from "./market/sample.js";
@@ -15,6 +17,7 @@ import { alertRoutes } from "./routes/alerts.js";
 import { authRoutes, requireUser } from "./routes/auth.js";
 import { marketRoutes } from "./routes/market.js";
 import { meRoutes } from "./routes/me.js";
+import { stockRoutes } from "./routes/stocks.js";
 import { tradingRoutes } from "./routes/trading.js";
 
 const VERSION = "0.0.0";
@@ -27,6 +30,8 @@ export interface AppDeps {
   /** Start the background order processor (off in tests, which call engine.tick() directly). */
   runEngine?: boolean;
   clock?: () => Date;
+  /** Overrides the market-intel client (tests inject a fake fetch). */
+  intel?: IntelClient | null;
 }
 
 /** Alpaca when keys are configured, otherwise clearly labelled sample data. */
@@ -80,6 +85,14 @@ export async function buildApp(config: Config, deps: AppDeps = {}): Promise<Fast
     }
   }
 
+  const intelClient =
+    deps.intel !== undefined
+      ? deps.intel
+      : config.MARKET_INTEL_URL
+        ? new IntelClient({ baseUrl: config.MARKET_INTEL_URL, apiKey: config.MARKET_INTEL_API_KEY })
+        : null;
+  const intel = new IntelService(intelClient, market, deps.clock);
+
   app.get("/health", async (): Promise<Health> => {
     const configured = (...values: (string | undefined)[]) =>
       values.every(Boolean) ? "ok" : "unconfigured";
@@ -91,7 +104,7 @@ export async function buildApp(config: Config, deps: AppDeps = {}): Promise<Fast
         postgres: deps.db ? "ok" : "unconfigured",
         redis: configured(config.REDIS_URL),
         alpaca: market.source === "alpaca" ? "ok" : "unconfigured",
-        marketIntel: configured(config.MARKET_INTEL_URL),
+        marketIntel: intel.configured ? "ok" : "unconfigured",
       },
     };
   });
@@ -101,6 +114,7 @@ export async function buildApp(config: Config, deps: AppDeps = {}): Promise<Fast
     await app.register(authRoutes, { auth, origin: config.WEB_ORIGIN });
     await app.register(meRoutes, { auth, db: deps.db });
     await app.register(marketRoutes, { market, requireUser: requireUser(auth) });
+    await app.register(stockRoutes, { intel, requireUser: requireUser(auth), clock: deps.clock });
     const engine = new TradingEngine(deps.db, market, deps.clock, app.log);
     app.decorate("engine", engine);
     await app.register(tradingRoutes, { engine, requireUser: requireUser(auth) });
@@ -130,6 +144,7 @@ export async function buildApp(config: Config, deps: AppDeps = {}): Promise<Fast
     if (config.NODE_ENV === "production") throw new Error("DATABASE_URL is required in production");
     app.log.warn("DATABASE_URL not set: sign-in is disabled and market routes are unauthenticated");
     await app.register(marketRoutes, { market });
+    await app.register(stockRoutes, { intel, clock: deps.clock });
   }
 
   if (market.source === "sample") {

@@ -7,10 +7,12 @@ import {
   ColorType,
   CrosshairMode,
   createChart,
+  createSeriesMarkers,
   HistogramSeries,
   type IChartApi,
   type IPriceLine,
   type ISeriesApi,
+  type ISeriesMarkersPluginApi,
   LineSeries,
   LineStyle,
   type MouseEventParams,
@@ -33,6 +35,30 @@ export interface ChartLine {
   /** Trendline through two points (t in Unix seconds). */
   anchors?: { t: number; price: number }[];
   draggable?: boolean;
+  /** Default: solid for alerts ("accent"), dashed otherwise. */
+  lineStyle?: "solid" | "dashed" | "dotted";
+  width?: 1 | 2 | 3;
+  /** Hide the value label on the price axis (keeps busy overlays readable). */
+  axisLabel?: boolean;
+}
+
+/** A marker above/below a bar (events, fills). `t` is snapped to the first bar at or after it. */
+export interface ChartMarker {
+  id: string;
+  t: number;
+  position: "aboveBar" | "belowBar" | "inBar";
+  shape: "circle" | "square" | "arrowUp" | "arrowDown";
+  tone: "up" | "down" | "neutral" | "accent" | "warn";
+  /** Short label drawn on the chart (1–2 characters). */
+  text: string;
+  /** Full description shown when hovering the bar. */
+  title: string;
+  size?: number;
+  /**
+   * "after" (default): first bar at or after `t` — for dated events (midnight of the day).
+   * "before": the bar containing `t` — for timestamps such as fills.
+   */
+  snap?: "before" | "after";
 }
 
 export type DrawnShape =
@@ -46,6 +72,7 @@ interface Palette {
   up: string;
   down: string;
   accent: string;
+  warn: string;
 }
 
 function readPalette(): Palette {
@@ -58,7 +85,26 @@ function readPalette(): Palette {
     up: v("--up", "#16a34a"),
     down: v("--down", "#dc2626"),
     accent: v("--accent", "#6366f1"),
+    warn: v("--warn", "#d97706"),
   };
+}
+
+const LINE_STYLE = {
+  solid: LineStyle.Solid,
+  dashed: LineStyle.Dashed,
+  dotted: LineStyle.Dotted,
+} as const;
+
+/** Index of the first bar with t >= time, or -1 when every bar is earlier. */
+function firstBarAtOrAfter(bars: Bar[], time: number): number {
+  let lo = 0;
+  let hi = bars.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if ((bars[mid] as Bar).t < time) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo < bars.length ? lo : -1;
 }
 
 /** `#rrggbb` (or `#rgb`) → rgba() with alpha; other formats are returned unchanged. */
@@ -97,6 +143,7 @@ function trendValue(anchors: { t: number; price: number }[], t: number): number 
 }
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
+const NO_MARKERS: ChartMarker[] = [];
 const HIT_PX = 6;
 
 interface Hover {
@@ -117,10 +164,13 @@ export function PriceChart({
   style,
   className,
   lines = [],
+  markers = NO_MARKERS,
   tool = null,
   onDraw,
   onLineMove,
 }: {
+  /** Event and fill markers drawn on the bars. */
+  markers?: ChartMarker[];
   bars: Bar[];
   timeframe: Timeframe;
   style: ChartStyle;
@@ -145,6 +195,7 @@ export function PriceChart({
   const callbacks = useRef({ onDraw, onLineMove });
   const barsByTime = useRef(new Map<number, Bar>());
   const dragRef = useRef<Drag | null>(null);
+  const markersApiRef = useRef<ISeriesMarkersPluginApi<Time> | null>(null);
   const [hover, setHover] = useState<Hover | null>(null);
   const [themeTick, setThemeTick] = useState(0);
   const [seriesVersion, setSeriesVersion] = useState(0);
@@ -201,6 +252,7 @@ export function PriceChart({
       priceRef.current = null;
       volumeRef.current = null;
       priceLinesRef.current.clear();
+      markersApiRef.current = null;
       trendSeriesRef.current.clear();
     };
   }, []);
@@ -229,6 +281,8 @@ export function PriceChart({
     for (const s of trendSeriesRef.current.values()) chart.removeSeries(s);
     trendSeriesRef.current.clear();
     priceLinesRef.current.clear();
+    markersApiRef.current?.detach();
+    markersApiRef.current = null;
     if (priceRef.current) chart.removeSeries(priceRef.current);
     if (volumeRef.current) chart.removeSeries(volumeRef.current);
 
@@ -307,19 +361,23 @@ export function PriceChart({
             price: line.price,
             title: line.label,
             color: colour(line.tone),
-            lineWidth: line.draggable ? 2 : 1,
-            lineStyle: line.tone === "accent" ? LineStyle.Solid : LineStyle.Dashed,
-            axisLabelVisible: true,
+            lineWidth: line.width ?? (line.draggable ? 2 : 1),
+            lineStyle: line.lineStyle
+              ? LINE_STYLE[line.lineStyle]
+              : line.tone === "accent"
+                ? LineStyle.Solid
+                : LineStyle.Dashed,
+            axisLabelVisible: line.axisLabel ?? true,
           }),
         );
       } else if (line.anchors) {
         const s = chart.addSeries(LineSeries, {
           color: colour(line.tone),
-          lineWidth: 2,
-          lineStyle: LineStyle.Dashed,
+          lineWidth: line.width ?? 2,
+          lineStyle: LINE_STYLE[line.lineStyle ?? "dashed"],
           title: line.label,
           priceLineVisible: false,
-          lastValueVisible: true,
+          lastValueVisible: line.axisLabel ?? true,
           crosshairMarkerVisible: false,
         });
         s.setData(trendPoints(line.anchors, barsRef.current));
@@ -327,6 +385,54 @@ export function PriceChart({
       }
     }
   }, [lines, seriesVersion]);
+
+  // Markers snap to the first bar at or after their time; ones past the last bar are dropped.
+  const snapped = useRef(new Map<number, ChartMarker[]>());
+  // biome-ignore lint/correctness/useExhaustiveDependencies: seriesVersion re-attaches after a rebuild
+  useEffect(() => {
+    const price = priceRef.current;
+    if (!price) return;
+    const p = readPalette();
+    const colour = (tone: ChartMarker["tone"]) =>
+      tone === "up"
+        ? p.up
+        : tone === "down"
+          ? p.down
+          : tone === "accent"
+            ? p.accent
+            : tone === "warn"
+              ? p.warn
+              : p.muted;
+    const byBar = new Map<number, ChartMarker[]>();
+    for (const m of markers) {
+      let i = firstBarAtOrAfter(bars, m.t);
+      if (m.snap === "before") {
+        if (i < 0) i = bars.length - 1;
+        else if ((bars[i] as Bar).t > m.t) i -= 1;
+      }
+      if (i < 0) continue;
+      const t = (bars[i] as Bar).t;
+      const list = byBar.get(t) ?? [];
+      list.push(m);
+      byBar.set(t, list);
+    }
+    snapped.current = new Map([...byBar].map(([t, ms]) => [toChartTime(t), ms]));
+    const data = [...byBar]
+      .sort((a, b) => a[0] - b[0])
+      .flatMap(([t, ms]) =>
+        ms.map((m) => ({
+          id: m.id,
+          time: toChartTime(t) as Time,
+          position: m.position,
+          shape: m.shape,
+          color: colour(m.tone),
+          text: m.text,
+          size: m.size ?? 1,
+        })),
+      );
+    if (!markersApiRef.current) markersApiRef.current = createSeriesMarkers(price, data);
+    else markersApiRef.current.setMarkers(data);
+  }, [markers, bars, seriesVersion, themeTick]);
 
   // Drawing and dragging. Listeners run in the capture phase so a grab doesn't also pan the chart.
   useEffect(() => {
@@ -457,6 +563,7 @@ export function PriceChart({
   }, []);
 
   const shown = hover?.bar ?? bars.at(-1);
+  const hoverMarkers = hover ? (snapped.current.get(hover.time as number) ?? []) : [];
 
   return (
     <div className={cn("relative", className)}>
@@ -481,6 +588,18 @@ export function PriceChart({
           <span>
             Vol <span className="text-text">{formatVolume(shown.v)}</span>
           </span>
+          {hoverMarkers.length > 0 && (
+            <ul className="mt-1 w-full max-w-sm space-y-0.5 rounded-md border bg-surface/95 px-2 py-1 font-sans text-text shadow-sm">
+              {hoverMarkers.slice(0, 6).map((m) => (
+                <li key={m.id} className="truncate">
+                  {m.title}
+                </li>
+              ))}
+              {hoverMarkers.length > 6 && (
+                <li className="text-muted">+{hoverMarkers.length - 6} more</li>
+              )}
+            </ul>
+          )}
         </div>
       )}
       {tool && (

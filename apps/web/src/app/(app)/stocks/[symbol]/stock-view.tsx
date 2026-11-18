@@ -28,18 +28,27 @@ import { useEffect, useId, useMemo, useState } from "react";
 import { AlertsList, NewAlertForm } from "@/components/alerts/alerts-ui";
 import {
   type ChartLine,
+  type ChartMarker,
   type ChartStyle,
   type DrawnShape,
   type DrawTool,
   PriceChart,
 } from "@/components/chart/price-chart";
-import { ComingSoon } from "@/components/page-header";
+import { BetweenPanel } from "@/components/intel/between-panel";
+import {
+  buildMarkers,
+  buildOverlayLines,
+  LayerChips,
+  useChartLayers,
+} from "@/components/intel/chart-layers";
+import { CompanyPanels } from "@/components/intel/company-panels";
 import { OrderTicket } from "@/components/trading/order-ticket";
 import { FillsTable, OpenOrdersTable } from "@/components/trading/tables";
 import { useAlerts, useAmendOrder, useCreateAlert, useUpdateAlert } from "@/lib/alerts";
 import { getJson } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { formatChange, formatPct, formatPrice, formatVolume, trendClass } from "@/lib/format";
+import { useAnalysts, useLevels, useStockEvents } from "@/lib/intel";
 import { useFills, useOrders, usePortfolio } from "@/lib/trading";
 
 type RangeState = { range: ChartRange } | { range: "custom"; from: string; to: string };
@@ -183,6 +192,27 @@ export function StockView({ asset, source }: { asset: Asset; source: DataSource 
   const first = data[0];
   const last = data.at(-1);
 
+  // Company data layers (market-intel). Events cover the bars on screen plus what's coming up.
+  const [layers, toggleLayer] = useChartLayers();
+  const eventsFrom = first ? nyParts(new Date(first.t * 1000)).date : null;
+  const eventsTo = eventsFrom ? addDays(nyParts(new Date()).date, 120) : null;
+  const events = useStockEvents(symbol, eventsFrom, eventsTo);
+  const levels = useLevels(symbol, layers.has("levels") || layers.has("channel"));
+  const analysts = useAnalysts(symbol, layers.has("targets"));
+  const fills = useFills(symbol);
+  const markers = useMemo<ChartMarker[]>(
+    () => buildMarkers(layers, events.data?.events ?? [], fills.data ?? []),
+    [layers, events.data, fills.data],
+  );
+  const allLines = useMemo(
+    () => [...buildOverlayLines(layers, data, levels.data, analysts.data), ...chartLines],
+    [layers, data, levels.data, analysts.data, chartLines],
+  );
+  const eventsInView = useMemo(
+    () => (events.data?.events ?? []).filter((e) => !eventsFrom || e.date >= eventsFrom),
+    [events.data, eventsFrom],
+  );
+
   // Today: change vs the previous close. Other ranges: first open to last close.
   const rangeChange =
     range.range === "1D"
@@ -244,12 +274,20 @@ export function StockView({ asset, source }: { asset: Asset; source: DataSource 
                 <StyleToggle value={style} onChange={setStyle} />
               </div>
             </div>
+            <div className="border-b px-3 py-2">
+              <LayerChips
+                on={layers}
+                toggle={toggleLayer}
+                loading={events.isFetching || levels.isFetching}
+              />
+            </div>
             <div className="relative">
               <PriceChart
                 bars={data}
                 timeframe={bars.data?.timeframe ?? "5Min"}
                 style={style}
-                lines={chartLines}
+                lines={allLines}
+                markers={markers}
                 tool={tool}
                 onDraw={onDraw}
                 onLineMove={onLineMove}
@@ -276,6 +314,20 @@ export function StockView({ asset, source }: { asset: Asset; source: DataSource 
               )}
             </div>
           </section>
+
+          <BetweenPanel
+            bars={data}
+            events={eventsInView}
+            fills={fills.data ?? []}
+            label={rangeLabel}
+          />
+
+          <CompanyPanels
+            symbol={symbol}
+            events={events.data?.events ?? []}
+            eventsMeta={events.data?.meta}
+            eventsError={events.error}
+          />
 
           <section aria-label={`${symbol} alerts`} className="rounded-xl border bg-surface">
             <h2 className="border-b px-4 py-3 text-sm font-semibold">Price alerts</h2>
@@ -305,13 +357,6 @@ export function StockView({ asset, source }: { asset: Asset; source: DataSource 
 
       <SymbolActivity symbol={symbol} />
 
-      <ComingSoon
-        phase="Coming next on this page"
-        items={[
-          "Earnings, dividend, insider and analyst markers (phase 6)",
-          "Auto support/resistance and company data panels (phase 6)",
-        ]}
-      />
       <p className="text-xs text-muted">
         {source === "alpaca"
           ? "Prices from IEX via Alpaca; may differ from consolidated quotes. "
@@ -325,7 +370,8 @@ export function StockView({ asset, source }: { asset: Asset; source: DataSource 
         >
           TradingView
         </a>
-        . Times in US Eastern.
+        . Times in US Eastern. Company data from SEC EDGAR and, when enabled in market-intel, Yahoo
+        Finance. Not investment advice.
       </p>
     </div>
   );
