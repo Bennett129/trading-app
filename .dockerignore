@@ -1,0 +1,13 @@
+**/node_modules
+**/.next
+**/.turbo
+**/dist
+**/coverage
+**/*.tsbuildinfo
+.git
+.env
+.env.*
+!.env.example
+# The API image only needs the web app's manifest (for the frozen workspace install).
+apps/web/**
+!apps/web/package.json

@@ -61,6 +61,11 @@ domain to send to anyone.
 The API's auth/onboarding integration tests run when `TEST_DATABASE_URL` is set (they wipe that
 database), e.g. `TEST_DATABASE_URL=postgres://trading:trading@localhost:5432/trading_test pnpm test`.
 
+## Deploying
+
+See [DEPLOY.md](DEPLOY.md): Vercel for the web app, Railway (Docker) for the API and
+market-intel, Neon for Postgres. The API runs migrations on start and must run as one instance.
+
 ## Status
 
 - **Phase 0:** monorepo, CI, app shell (sidebar, top bar with ticker search, market status,

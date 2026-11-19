@@ -18,12 +18,10 @@ export async function pushRoutes(
 
   app.post("/api/me/push/devices", async (req, reply) => {
     if (!push.enabled) {
-      return reply
-        .code(409)
-        .send({
-          error: "push_disabled",
-          message: "Push notifications aren't set up on this server.",
-        });
+      return reply.code(409).send({
+        error: "push_disabled",
+        message: "Push notifications aren't set up on this server.",
+      });
     }
     const body = pushSubscribeSchema.safeParse(req.body);
     if (!body.success) {

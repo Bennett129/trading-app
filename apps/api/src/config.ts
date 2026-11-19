@@ -53,6 +53,12 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       .map(([k, v]) => [k, v?.trim()] as const)
       .filter(([, v]) => v !== "" && v !== undefined),
   );
+  // Hosting platforms (Railway, Fly, Render…) assign the port in PORT and need us on all
+  // interfaces; an explicit API_PORT / API_HOST still wins.
+  if (cleaned.PORT) {
+    cleaned.API_PORT ??= cleaned.PORT;
+    cleaned.API_HOST ??= "0.0.0.0";
+  }
 
   const parsed = envSchema.safeParse(cleaned);
   const issues = parsed.success
@@ -72,6 +78,14 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     }
     if (c.NODE_ENV === "production" && c.DATABASE_URL && !c.RESEND_API_KEY) {
       issues.push("  RESEND_API_KEY: required in production");
+    }
+    if (c.NODE_ENV === "production" && !c.WEB_ORIGIN.startsWith("https://")) {
+      issues.push("  WEB_ORIGIN: must be the https:// address of the web app in production");
+    }
+    if (c.NODE_ENV === "production" && c.EMAIL_FROM.includes("@resend.dev")) {
+      issues.push(
+        "  EMAIL_FROM: Resend's test sender only delivers to your own address; use your verified domain",
+      );
     }
   }
   if (!parsed.success || issues.length) {

@@ -22,6 +22,33 @@ describe("api", () => {
   it("rejects invalid configuration", () => {
     expect(() => loadConfig({ API_PORT: "-1" })).toThrow(/API_PORT/);
   });
+
+  it("uses a hosting platform's PORT and listens on all interfaces", () => {
+    expect(loadConfig({ PORT: "8080" })).toMatchObject({ API_PORT: 8080, API_HOST: "0.0.0.0" });
+    expect(loadConfig({ PORT: "8080", API_PORT: "4000" }).API_PORT).toBe(4000);
+    expect(loadConfig({})).toMatchObject({ API_PORT: 4000, API_HOST: "127.0.0.1" });
+  });
+
+  it("refuses unsafe production settings", () => {
+    const prod = {
+      NODE_ENV: "production",
+      DATABASE_URL: "postgres://x",
+      BETTER_AUTH_SECRET: "x".repeat(32),
+      RESEND_API_KEY: "re_test",
+    };
+    expect(() => loadConfig({ ...prod, WEB_ORIGIN: "http://example.test" })).toThrow(/WEB_ORIGIN/);
+    expect(() =>
+      loadConfig({
+        ...prod,
+        WEB_ORIGIN: "https://example.test",
+        EMAIL_FROM: "Papertrade <onboarding@resend.dev>",
+      }),
+    ).toThrow(/EMAIL_FROM/);
+    expect(
+      loadConfig({ ...prod, WEB_ORIGIN: "https://example.test", EMAIL_FROM: "a <a@example.test>" })
+        .NODE_ENV,
+    ).toBe("production");
+  });
 });
 
 describe("config", () => {
