@@ -50,6 +50,13 @@
       "when": 1795030168243,
       "tag": "0006_saved_screens",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1795066347906,
+      "tag": "0007_replay_sessions",
+      "breakpoints": true
     }
   ]
 }

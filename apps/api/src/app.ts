@@ -19,6 +19,7 @@ import { calendarRoutes } from "./routes/calendar.js";
 import { dashboardRoutes } from "./routes/dashboard.js";
 import { marketRoutes } from "./routes/market.js";
 import { meRoutes } from "./routes/me.js";
+import { replayRoutes } from "./routes/replay.js";
 import { screenerRoutes } from "./routes/screener.js";
 import { stockRoutes } from "./routes/stocks.js";
 import { tradingRoutes } from "./routes/trading.js";
@@ -149,6 +150,12 @@ export async function buildApp(config: Config, deps: AppDeps = {}): Promise<Fast
     await app.register(alertRoutes, {
       alerts,
       db: deps.db,
+      requireUser: requireUser(auth),
+      clock: deps.clock,
+    });
+    await app.register(replayRoutes, {
+      db: deps.db,
+      market,
       requireUser: requireUser(auth),
       clock: deps.clock,
     });

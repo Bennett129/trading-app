@@ -431,3 +431,22 @@ export const savedScreens = pgTable(
   },
   (t) => [index("saved_screens_user_idx").on(t.userId)],
 );
+
+/** Bar replay practice sessions: the bars are frozen at creation so a replay is reproducible. */
+export const replaySessions = pgTable(
+  "replay_sessions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    symbol: text("symbol").notNull(),
+    timeframe: text("timeframe").notNull(),
+    startDate: text("start_date").notNull(),
+    bars: jsonb("bars").notNull(),
+    state: jsonb("state").notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index("replay_sessions_user_idx").on(t.userId, t.updatedAt)],
+);

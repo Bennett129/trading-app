@@ -7,6 +7,7 @@ export * from "./intel";
 export * from "./market";
 export * from "./orders";
 export * from "./preferences";
+export * from "./replay";
 export * from "./screener";
 export * from "./symbols";
 export * from "./time";

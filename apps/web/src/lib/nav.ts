@@ -2,6 +2,7 @@ import {
   BellRing,
   Briefcase,
   CalendarDays,
+  History,
   LayoutDashboard,
   type LucideIcon,
   ScanSearch,
@@ -20,6 +21,7 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/calendar", label: "Calendar", icon: CalendarDays },
   { href: "/search", label: "Screener", icon: ScanSearch },
   { href: "/alerts", label: "Alerts", icon: BellRing },
+  { href: "/replay", label: "Replay", icon: History },
   { href: "/settings", label: "Settings", icon: Settings },
 ];
 
