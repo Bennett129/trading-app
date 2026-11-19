@@ -102,7 +102,13 @@ export async function enablePush(publicKey: string) {
     await sub.unsubscribe();
     sub = null;
   }
-  sub ??= await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: want });
+  if (!sub) {
+    try {
+      sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: want });
+    } catch (err) {
+      throw new Error(await explainSubscribeError(err));
+    }
+  }
   const json = sub.toJSON();
   await sendJson(
     "POST",
@@ -110,6 +116,24 @@ export async function enablePush(publicKey: string) {
     { endpoint: json.endpoint, keys: json.keys, label: deviceLabel() },
     z.object({ id: z.string() }),
   );
+}
+
+/**
+ * "Registration failed - push service error" means the browser couldn't reach its own push
+ * service; nothing reached our server. Turn that into something the user can act on.
+ */
+async function explainSubscribeError(err: unknown): Promise<string> {
+  const raw = err instanceof Error ? err.message : String(err);
+  const brave = await (navigator as Navigator & { brave?: { isBrave(): Promise<boolean> } }).brave
+    ?.isBrave()
+    .catch(() => false);
+  if (brave) {
+    return 'Brave has push messaging switched off. Open brave://settings/privacy, turn on "Use Google services for push messaging", restart Brave and try again.';
+  }
+  if (/push service/i.test(raw) || (err instanceof DOMException && err.name === "AbortError")) {
+    return `Your browser couldn't register with its push service (${raw}). This usually means a VPN, ad blocker/DNS filter, firewall or antivirus is blocking it, or the browser is built without push support. Try another browser or network to check.`;
+  }
+  return raw;
 }
 
 /** Unsubscribes this browser and removes it from the account. */
