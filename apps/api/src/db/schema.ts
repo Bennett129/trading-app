@@ -354,8 +354,13 @@ export const notifications = pgTable(
     link: text("link"),
     createdAt: createdAt(),
     readAt: timestamp("read_at", { withTimezone: true }),
+    /** Set once the push sender has handled it (sent, or nothing to send to). */
+    pushedAt: timestamp("pushed_at", { withTimezone: true }),
   },
-  (t) => [index("notifications_user_created_idx").on(t.userId, t.createdAt)],
+  (t) => [
+    index("notifications_user_created_idx").on(t.userId, t.createdAt),
+    index("notifications_unpushed_idx").on(t.createdAt).where(sql`${t.pushedAt} is null`),
+  ],
 );
 
 // --- Watchlists and dashboard ----------------------------------------------------------
@@ -465,3 +470,27 @@ export const userDataKeys = pgTable("user_data_keys", {
   checkedAt: timestamp("checked_at", { withTimezone: true }).notNull().defaultNow(),
   createdAt: createdAt(),
 });
+
+// --- Web push ----------------------------------------------------------------------------
+
+/** One row per browser/device that turned on push notifications. */
+export const pushSubscriptions = pgTable(
+  "push_subscriptions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** The browser vendor's push endpoint (unique per subscription). */
+    endpoint: text("endpoint").notNull().unique(),
+    /** Subscription keys used to encrypt payloads for this browser. */
+    p256dh: text("p256dh").notNull(),
+    auth: text("auth").notNull(),
+    /** Short device label shown in Settings, e.g. "Chrome on Windows". */
+    label: text("label"),
+    createdAt: createdAt(),
+    lastSuccessAt: timestamp("last_success_at", { withTimezone: true }),
+    failures: integer("failures").notNull().default(0),
+  },
+  (t) => [index("push_subscriptions_user_idx").on(t.userId)],
+);

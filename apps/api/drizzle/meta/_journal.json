@@ -64,6 +64,13 @@
       "when": 1795066635896,
       "tag": "0008_user_data_keys",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1795078101597,
+      "tag": "0009_web_push",
+      "breakpoints": true
     }
   ]
 }

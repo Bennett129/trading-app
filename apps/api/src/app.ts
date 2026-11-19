@@ -14,6 +14,7 @@ import { SampleProvider } from "./market/sample.js";
 import { MarketService } from "./market/service.js";
 import { UserMarkets } from "./market/user-keys.js";
 import { createMailer, type Mailer } from "./notify/email.js";
+import { type PushSender, PushService } from "./notify/push.js";
 import { alertRoutes } from "./routes/alerts.js";
 import { authRoutes, requireUser } from "./routes/auth.js";
 import { calendarRoutes } from "./routes/calendar.js";
@@ -21,6 +22,7 @@ import { dashboardRoutes } from "./routes/dashboard.js";
 import { dataKeyRoutes } from "./routes/data-key.js";
 import { marketRoutes } from "./routes/market.js";
 import { meRoutes } from "./routes/me.js";
+import { pushRoutes } from "./routes/push.js";
 import { replayRoutes } from "./routes/replay.js";
 import { screenerRoutes } from "./routes/screener.js";
 import { stockRoutes } from "./routes/stocks.js";
@@ -41,6 +43,8 @@ export interface AppDeps {
   intel?: IntelClient | null;
   /** fetch used for users' own Alpaca keys (tests). */
   alpacaFetch?: typeof fetch;
+  /** Replaces the real web-push sender (tests). */
+  pushSender?: PushSender;
 }
 
 /** Alpaca when keys are configured, otherwise clearly labelled sample data. */
@@ -171,6 +175,21 @@ export async function buildApp(config: Config, deps: AppDeps = {}): Promise<Fast
       requireUser: requireUser(auth),
       clock: deps.clock,
     });
+    const push = new PushService(
+      deps.db,
+      config.VAPID_PUBLIC_KEY && config.VAPID_PRIVATE_KEY && config.VAPID_SUBJECT
+        ? {
+            publicKey: config.VAPID_PUBLIC_KEY,
+            privateKey: config.VAPID_PRIVATE_KEY,
+            subject: config.VAPID_SUBJECT,
+          }
+        : null,
+      app.log,
+      deps.pushSender,
+      deps.clock,
+    );
+    app.decorate("push", push);
+    await app.register(pushRoutes, { push, requireUser: requireUser(auth) });
     const screener = new ScreenerService(deps.db, market, intel, deps.clock, app.log);
     app.decorate("screener", screener);
     await app.register(screenerRoutes, { db: deps.db, screener, requireUser: requireUser(auth) });
@@ -178,6 +197,8 @@ export async function buildApp(config: Config, deps: AppDeps = {}): Promise<Fast
       engine.start();
       screener.start();
       app.addHook("onClose", async () => screener.stop());
+      push.start();
+      app.addHook("onClose", async () => push.stop());
       const stopAlerts = scheduleAlerts(alerts, app.log);
       app.addHook("onClose", async () => stopAlerts());
       app.addHook("onClose", async () => engine.stop());
@@ -204,5 +225,6 @@ declare module "fastify" {
     engine?: TradingEngine;
     alerts?: AlertService;
     screener?: ScreenerService;
+    push?: PushService;
   }
 }

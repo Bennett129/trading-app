@@ -104,6 +104,13 @@ database), e.g. `TEST_DATABASE_URL=postgres://trading:trading@localhost:5432/tra
   1×/5×/20× and you trade a separate practice account filled by the live engine's bar rules; the
   API never sends bars past the cursor) and bring-your-own Alpaca key (Settings → Market data;
   checked with Alpaca, stored AES-256-GCM encrypted with `DATA_KEY_SECRET`, used for that user's
-  charts and quotes). Web push is not built yet.
+  charts and quotes).
+- **Web push:** Settings → Notifications turns on system notifications per browser for price
+  alerts, fills, order updates and screen matches. A background sender picks up new in-app
+  notifications every 3 seconds (so rolled-back changes never push), encrypts them per browser
+  and sends them only to the browser vendors' push services (an allow-list, so the API can't be
+  pointed at arbitrary URLs). Needs `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and `VAPID_SUBJECT`.
+- **Market holidays:** a rule-based NYSE calendar (holidays, 13:00 early closes) drives the
+  fallback market status, sample data, day-order expiry and the daily jobs.
 
 > Simulated trading for education. Market data © its providers; not investment advice.

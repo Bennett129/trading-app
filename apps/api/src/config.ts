@@ -30,6 +30,17 @@ const envSchema = z.object({
    */
   DATA_KEY_SECRET: z.string().min(32, "must be at least 32 characters").optional(),
   MARKET_INTEL_URL: z.string().url().optional(),
+  /**
+   * Web push (VAPID). Generate once with `npx web-push generate-vapid-keys`; without them push is
+   * switched off. Changing the keys invalidates every browser subscription.
+   */
+  VAPID_PUBLIC_KEY: z.string().optional(),
+  VAPID_PRIVATE_KEY: z.string().optional(),
+  /** Contact for the push services: a mailto: address or an https: URL. */
+  VAPID_SUBJECT: z
+    .string()
+    .regex(/^(mailto:|https:\/\/)/, "must start with mailto: or https://")
+    .optional(),
   MARKET_INTEL_API_KEY: z.string().optional(),
 });
 
@@ -52,6 +63,12 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     const c = parsed.data;
     if (c.DATABASE_URL && !c.BETTER_AUTH_SECRET) {
       issues.push("  BETTER_AUTH_SECRET: required when DATABASE_URL is set");
+    }
+    const vapid = [c.VAPID_PUBLIC_KEY, c.VAPID_PRIVATE_KEY, c.VAPID_SUBJECT].filter(Boolean).length;
+    if (vapid !== 0 && vapid !== 3) {
+      issues.push(
+        "  VAPID_*: set all of VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY and VAPID_SUBJECT, or none",
+      );
     }
     if (c.NODE_ENV === "production" && c.DATABASE_URL && !c.RESEND_API_KEY) {
       issues.push("  RESEND_API_KEY: required in production");
