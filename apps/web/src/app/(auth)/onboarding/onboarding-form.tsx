@@ -33,7 +33,7 @@ export function OnboardingForm({ email }: { email: string }) {
   };
 
   return (
-    <section className="rounded-xl border bg-surface p-6 shadow-sm">
+    <section className="rounded-xl glass-panel p-6">
       <p className="text-xs text-muted">Signed in as {email}</p>
       <h1 className="mt-1 text-xl font-semibold">Choose your starting balance</h1>
       <p className="mt-1 mb-6 text-sm text-muted">
@@ -53,7 +53,7 @@ export function OnboardingForm({ email }: { email: string }) {
         type="button"
         onClick={submit}
         disabled={submitting || choice.value == null}
-        className="mt-6 flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-accent text-sm font-semibold text-accent-fg hover:opacity-90 disabled:opacity-60"
+        className="mt-6 flex h-10 w-full items-center justify-center gap-2 rounded-lg glass-tint text-sm font-semibold disabled:opacity-60"
       >
         {submitting && <Loader2 className="size-4 animate-spin" aria-hidden />}
         {choice.value == null

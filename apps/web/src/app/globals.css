@@ -25,10 +25,23 @@
   color-scheme: light;
 }
 
+/* .dark { */
+/*   --bg: #0a0d13; */
+/*   --surface: #10141c; */
+/*   --surface-2: #171c26; */
+/*   --border: #242b38; */
+/*   --text: #e6e9ef; */
+/*   --muted: #8b95a7; */
+/*   --up: #22c55e; */
+/*   --down: #f87171; */
+/*   --warn: #fbbf24; */
+/*   color-scheme: dark; */
+/* } */
+
 .dark {
-  --bg: #0a0d13;
-  --surface: #10141c;
-  --surface-2: #171c26;
+  --bg: #000000;
+  --surface: #000000;
+  --surface-2: #000000;
   --border: #242b38;
   --text: #e6e9ef;
   --muted: #8b95a7;
@@ -147,4 +160,156 @@ html[data-font="xl"] {
 /* Tabular numbers for anything price-like. */
 @utility num {
   font-variant-numeric: tabular-nums;
+}
+
+/* ---- Glass controls ----------------------------------------------------------------------
+ * One muted glassmorphism language for every button-like control:
+ *   .glass        neutral frosted button (secondary actions, selected neutral segments)
+ *   .glass-tint   tinted frosted button (primary actions, selected segments); tint defaults to
+ *                 the accent, .tint-up / .tint-down switch it to the gain/loss colours
+ *   .glass-ghost  transparent until hovered, then frosted (icon buttons, menu rows)
+ *   .glass-track  recessed well that holds a group of segments
+ * Edges are drawn with inset shadows rather than borders so hovering never shifts layout. */
+@layer components {
+  .glass,
+  .glass-tint,
+  .glass-ghost {
+    -webkit-backdrop-filter: blur(10px) saturate(140%);
+    backdrop-filter: blur(10px) saturate(140%);
+    transition:
+      background-color 0.15s ease,
+      box-shadow 0.15s ease,
+      color 0.15s ease,
+      transform 0.1s ease;
+  }
+  .glass,
+  .glass-ghost:hover:not(:disabled) {
+    background-color: color-mix(in oklab, var(--text) 5%, transparent);
+    box-shadow:
+      inset 0 0 0 1px color-mix(in oklab, var(--text) 10%, transparent),
+      inset 0 1px 0 0 color-mix(in oklab, white 12%, transparent),
+      0 1px 2px 0 rgb(0 0 0 / 0.06),
+      0 4px 12px -6px rgb(0 0 0 / 0.18);
+  }
+  .glass:hover:not(:disabled) {
+    background-color: color-mix(in oklab, var(--text) 9%, transparent);
+    box-shadow:
+      inset 0 0 0 1px color-mix(in oklab, var(--text) 16%, transparent),
+      inset 0 1px 0 0 color-mix(in oklab, white 16%, transparent),
+      0 1px 2px 0 rgb(0 0 0 / 0.08),
+      0 6px 16px -6px rgb(0 0 0 / 0.22);
+  }
+  .glass-tint {
+    background-color: color-mix(in oklab, var(--tint, var(--accent)) 16%, transparent);
+    color: color-mix(in oklab, var(--tint, var(--accent)) 72%, var(--text));
+    box-shadow:
+      inset 0 0 0 1px color-mix(in oklab, var(--tint, var(--accent)) 38%, transparent),
+      inset 0 1px 0 0 color-mix(in oklab, white 14%, transparent),
+      0 1px 2px 0 rgb(0 0 0 / 0.06),
+      0 6px 16px -8px color-mix(in oklab, var(--tint, var(--accent)) 45%, transparent);
+  }
+  .glass-tint:hover:not(:disabled) {
+    background-color: color-mix(in oklab, var(--tint, var(--accent)) 24%, transparent);
+    box-shadow:
+      inset 0 0 0 1px color-mix(in oklab, var(--tint, var(--accent)) 55%, transparent),
+      inset 0 1px 0 0 color-mix(in oklab, white 18%, transparent),
+      0 1px 2px 0 rgb(0 0 0 / 0.08),
+      0 8px 20px -8px color-mix(in oklab, var(--tint, var(--accent)) 55%, transparent);
+  }
+  .tint-up {
+    --tint: var(--up);
+  }
+  .tint-down {
+    --tint: var(--down);
+  }
+  .glass-track {
+    background-color: color-mix(in oklab, var(--text) 3%, transparent);
+    box-shadow:
+      inset 0 0 0 1px color-mix(in oklab, var(--text) 7%, transparent),
+      inset 0 1px 3px 0 rgb(0 0 0 / 0.08);
+  }
+  :is(.glass, .glass-tint, .glass-ghost):active:not(:disabled) {
+    transform: translateY(0.5px) scale(0.985);
+  }
+  :is(.glass, .glass-tint, .glass-ghost):disabled {
+    cursor: not-allowed;
+  }
+}
+
+/* ---- Glass surfaces ----------------------------------------------------------------------
+ *   .glass-panel  cards and widgets: a slightly lifted, translucent frosted block
+ *   .glass-pop    menus, popovers, drawers: the same, more opaque, floating higher
+ *   .glass-rail   the sidebar: frosted, with only a soft right edge
+ *   .glass-field  frosted text input (the search bar) */
+:root {
+  --panel-bg: color-mix(
+    in oklab,
+    color-mix(in oklab, var(--surface) 95%, var(--text)) 80%,
+    transparent
+  );
+  --pop-bg: color-mix(
+    in oklab,
+    color-mix(in oklab, var(--surface) 94%, var(--text)) 92%,
+    transparent
+  );
+  --glass-edge: color-mix(in oklab, var(--text) 9%, transparent);
+  --glass-sheen: linear-gradient(
+    180deg,
+    color-mix(in oklab, white 5%, transparent),
+    transparent 45%
+  );
+}
+@layer components {
+  .glass-panel,
+  .glass-pop,
+  .glass-rail {
+    background-color: var(--panel-bg);
+    background-image: var(--glass-sheen);
+    -webkit-backdrop-filter: blur(14px) saturate(140%);
+    backdrop-filter: blur(14px) saturate(140%);
+  }
+  .glass-panel {
+    box-shadow:
+      inset 0 0 0 1px var(--glass-edge),
+      inset 0 1px 0 0 color-mix(in oklab, white 8%, transparent),
+      0 1px 2px 0 rgb(0 0 0 / 0.04),
+      0 10px 30px -14px rgb(0 0 0 / 0.25);
+  }
+  .glass-pop {
+    background-color: var(--pop-bg);
+    -webkit-backdrop-filter: blur(20px) saturate(150%);
+    backdrop-filter: blur(20px) saturate(150%);
+    box-shadow:
+      inset 0 0 0 1px color-mix(in oklab, var(--text) 12%, transparent),
+      inset 0 1px 0 0 color-mix(in oklab, white 10%, transparent),
+      0 18px 50px -12px rgb(0 0 0 / 0.45);
+  }
+  .glass-rail {
+    background-color: var(--pop-bg);
+    box-shadow: inset -1px 0 0 0 var(--glass-edge);
+  }
+  .glass-field {
+    background-color: color-mix(in oklab, var(--text) 4%, transparent);
+    border: 1px solid var(--glass-edge);
+    box-shadow:
+      inset 0 1px 2px 0 rgb(0 0 0 / 0.08),
+      0 1px 0 0 color-mix(in oklab, white 5%, transparent);
+    -webkit-backdrop-filter: blur(10px) saturate(140%);
+    backdrop-filter: blur(10px) saturate(140%);
+    transition:
+      background-color 0.15s ease,
+      border-color 0.15s ease,
+      box-shadow 0.15s ease;
+  }
+  .glass-field:hover {
+    background-color: color-mix(in oklab, var(--text) 6%, transparent);
+  }
+  .glass-field:focus-visible {
+    outline: none;
+    background-color: color-mix(in oklab, var(--text) 6%, transparent);
+    border-color: var(--accent);
+    box-shadow:
+      0 0 0 1px var(--accent),
+      0 0 18px -4px color-mix(in oklab, var(--accent) 45%, transparent);
+  }
 }

@@ -125,7 +125,7 @@ export function CalendarView() {
           <button
             type="button"
             onClick={() => setMonth(shiftMonth(month, -1))}
-            className="grid size-8 place-items-center rounded-lg border text-muted hover:text-text"
+            className="grid size-8 place-items-center rounded-lg glass text-muted hover:text-text"
             aria-label="Previous month"
           >
             <ChevronLeft className="size-4" />
@@ -137,7 +137,7 @@ export function CalendarView() {
             type="button"
             onClick={() => setMonth(shiftMonth(month, 1))}
             disabled={month >= today.slice(0, 7)}
-            className="grid size-8 place-items-center rounded-lg border text-muted hover:text-text disabled:opacity-40"
+            className="grid size-8 place-items-center rounded-lg glass text-muted hover:text-text disabled:opacity-40"
             aria-label="Next month"
           >
             <ChevronRight className="size-4" />
@@ -146,13 +146,13 @@ export function CalendarView() {
             <button
               type="button"
               onClick={() => setMonth(today.slice(0, 7))}
-              className="ml-1 h-8 rounded-lg px-2 text-xs text-accent hover:bg-accent/10"
+              className="ml-1 h-8 rounded-lg px-2 text-xs text-accent glass-ghost"
             >
               This month
             </button>
           )}
         </div>
-        <fieldset className="ml-auto flex rounded-lg border p-0.5">
+        <fieldset className="ml-auto flex rounded-lg glass-track p-0.5">
           <legend className="sr-only">View</legend>
           {(
             [
@@ -168,7 +168,7 @@ export function CalendarView() {
               onClick={() => setView(id)}
               className={cn(
                 "inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium",
-                view === id ? "bg-accent/12 text-accent" : "text-muted hover:text-text",
+                view === id ? "glass-tint" : "text-muted hover:text-text",
               )}
             >
               <Icon className="size-3.5" aria-hidden />
@@ -178,7 +178,7 @@ export function CalendarView() {
         </fieldset>
       </div>
 
-      <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-(--border) text-sm sm:grid-cols-5">
+      <dl className="grid grid-cols-2 overflow-hidden rounded-xl glass-panel text-sm sm:grid-cols-5">
         <Stat
           label="Month P&L"
           value={formatSignedUsd(total)}
@@ -271,7 +271,7 @@ function Stat({
   sub?: string;
 }) {
   return (
-    <div className="bg-surface px-3 py-2">
+    <div className="px-3 py-2">
       <dt className="text-xs text-muted">{label}</dt>
       <dd className={cn("num font-semibold", cls)}>{value}</dd>
       {sub && <dd className="num text-xs text-muted">{sub}</dd>}
@@ -348,7 +348,7 @@ function MonthGrid({
   for (let d = from; d <= to; d = addDays(d, 1)) cells.push(d);
   while (cells.length % 7) cells.push(null);
   return (
-    <div className="overflow-hidden rounded-xl border bg-surface">
+    <div className="overflow-hidden rounded-xl glass-panel">
       <div className="grid grid-cols-7 border-b text-center text-xs text-muted" aria-hidden>
         {WEEKDAYS.map((w) => (
           <div key={w} className="py-1.5">
@@ -549,7 +549,7 @@ function GraphView({
     [days],
   );
   return (
-    <section className="rounded-xl border bg-surface p-3">
+    <section className="rounded-xl glass-panel p-3">
       <div className="mb-2 flex gap-1">
         {(["equity", "pnl"] as const).map((m) => (
           <button
@@ -559,7 +559,7 @@ function GraphView({
             onClick={() => setMode(m)}
             className={cn(
               "rounded-md px-2 py-0.5 text-xs font-medium",
-              mode === m ? "bg-accent/12 text-accent" : "text-muted hover:text-text",
+              mode === m ? "glass-tint" : "text-muted hover:text-text",
             )}
           >
             {m === "equity" ? "Equity curve" : "Daily P&L"}
@@ -600,7 +600,7 @@ function MixedView({
   const selPnl = sel.reduce((a, d) => a + d.pnl, 0);
   const selTrades = sel.reduce((a, d) => a + (byDate.get(d.date)?.fills.length ?? 0), 0);
   return (
-    <section className="rounded-xl border bg-surface">
+    <section className="rounded-xl glass-panel">
       <div className="p-3">
         <PnlBars
           days={days}
@@ -639,7 +639,7 @@ function MixedView({
           );
         })}
       </ul>
-      <p className="border-t px-3 py-2 text-xs text-muted" aria-live="polite">
+      <p className="px-3 py-2 text-xs text-muted" aria-live="polite">
         {selection && sel.length > 0 ? (
           <>
             {shortDay.format(utc(sel[0]?.date as string))} –{" "}
@@ -704,15 +704,15 @@ function DayDrawer({
         role="dialog"
         aria-modal="true"
         aria-label={dayLabel.format(utc(date))}
-        className="relative flex h-full w-full max-w-md flex-col overflow-y-auto border-l bg-surface shadow-2xl"
+        className="relative flex h-full w-full max-w-md flex-col overflow-y-auto glass-pop"
       >
-        <header className="sticky top-0 flex items-center justify-between border-b bg-surface px-4 py-3">
+        <header className="sticky top-0 flex items-center justify-between bg-(--pop-bg) px-4 py-3 backdrop-blur-xl">
           <h2 className="text-sm font-semibold">{dayLabel.format(utc(date))}</h2>
           <button
             ref={closeRef}
             type="button"
             onClick={onClose}
-            className="grid size-8 place-items-center rounded-lg text-muted hover:bg-surface-2 hover:text-text"
+            className="grid size-8 place-items-center rounded-lg text-muted glass-ghost hover:text-text"
             aria-label="Close"
           >
             <X className="size-4" />
@@ -815,7 +815,7 @@ function DayDrawer({
 
           <section>
             <h3 className="mb-1 text-xs font-semibold tracking-wide text-muted uppercase">Notes</h3>
-            <ul className="divide-y">
+            <ul>
               {(info?.notes ?? []).map((n) => (
                 <li key={n.id} className="group flex gap-2 py-1.5 text-sm">
                   <span className="min-w-0 flex-1 whitespace-pre-wrap">
@@ -825,7 +825,7 @@ function DayDrawer({
                   <button
                     type="button"
                     onClick={() => remove.mutate(n.id)}
-                    className="grid size-7 shrink-0 place-items-center rounded text-muted hover:text-down"
+                    className="grid size-7 shrink-0 place-items-center rounded glass-ghost text-muted hover:text-down"
                     aria-label="Delete note"
                   >
                     <Trash2 className="size-3.5" />
@@ -859,7 +859,7 @@ function DayDrawer({
                 rows={2}
                 maxLength={2000}
                 placeholder="Add a note for this day…"
-                className="w-full rounded-lg border bg-surface-2 px-3 py-2 text-sm focus:bg-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="w-full rounded-lg border bg-surface-2 px-3 py-2 text-sm focus:bg-surface focus:outline-none focus-visible:border-accent focus-visible:ring-1 focus-visible:ring-accent"
               />
               <div className="flex gap-2">
                 <label htmlFor={symId} className="sr-only">
@@ -876,7 +876,7 @@ function DayDrawer({
                 <button
                   type="submit"
                   disabled={create.isPending || !body.trim()}
-                  className="ml-auto h-8 rounded-lg bg-accent px-3 text-sm font-semibold text-accent-fg disabled:opacity-50"
+                  className="ml-auto h-8 rounded-lg glass-tint px-3 text-sm font-semibold disabled:opacity-50"
                 >
                   Save note
                 </button>
@@ -911,7 +911,7 @@ function DrawerSection<T>({
       {items.length === 0 ? (
         <p className="text-sm text-muted">{empty}</p>
       ) : (
-        <ul className="divide-y">{items.map(children)}</ul>
+        <ul>{items.map(children)}</ul>
       )}
     </section>
   );

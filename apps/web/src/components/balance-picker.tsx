@@ -65,9 +65,7 @@ export function BalancePicker({
               className={cn(
                 "num flex h-12 items-center justify-center rounded-lg border text-sm font-semibold transition-colors",
                 "peer-focus-visible:outline-2 peer-focus-visible:outline-accent",
-                mode === "preset" && preset === amount
-                  ? "border-accent bg-accent/10 text-accent"
-                  : "bg-surface-2 hover:border-(--text)/30",
+                mode === "preset" && preset === amount ? "glass-tint" : "text-text",
               )}
             >
               {compact(amount)}
@@ -90,9 +88,7 @@ export function BalancePicker({
             className={cn(
               "flex h-12 items-center justify-center rounded-lg border text-sm font-semibold transition-colors",
               "peer-focus-visible:outline-2 peer-focus-visible:outline-accent",
-              mode === "custom"
-                ? "border-accent bg-accent/10 text-accent"
-                : "bg-surface-2 hover:border-(--text)/30",
+              mode === "custom" ? "glass-tint" : "text-text",
             )}
           >
             Custom
@@ -121,7 +117,7 @@ export function BalancePicker({
               aria-invalid={Boolean(error)}
               aria-describedby={`${customId}-hint`}
               placeholder="25,000"
-              className="num h-10 w-full rounded-lg border bg-surface-2 pr-3 pl-7 text-sm focus:bg-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="num h-10 w-full rounded-lg border bg-surface-2 pr-3 pl-7 text-sm focus:bg-surface focus:outline-none focus-visible:border-accent focus-visible:ring-1 focus-visible:ring-accent"
             />
           </div>
           <p

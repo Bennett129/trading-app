@@ -45,7 +45,7 @@ export function PositionsTable({ positions }: { positions: Position[] }) {
     <div className="overflow-x-auto">
       <table className="w-full text-sm">
         <caption className="sr-only">Positions</caption>
-        <thead className="border-b">
+        <thead>
           <tr>
             <th className={th}>Symbol</th>
             <th className={cn(th, "text-right")}>Shares</th>
@@ -56,7 +56,7 @@ export function PositionsTable({ positions }: { positions: Position[] }) {
             <th className={cn(th, "text-right")}>Total return</th>
           </tr>
         </thead>
-        <tbody className="divide-y">
+        <tbody>
           {positions.map((p) => (
             <tr key={p.symbol} className="hover:bg-surface-2/50">
               <td className={td}>
@@ -118,7 +118,7 @@ export function OpenOrdersTable({
     <div className="overflow-x-auto">
       <table className="w-full text-sm">
         <caption className="sr-only">Open orders</caption>
-        <thead className="border-b">
+        <thead>
           <tr>
             {showSymbol && <th className={th}>Symbol</th>}
             <th className={th}>Order</th>
@@ -129,7 +129,7 @@ export function OpenOrdersTable({
             </th>
           </tr>
         </thead>
-        <tbody className="divide-y">
+        <tbody>
           {orders.map((o) => {
             const { amount, how, role } = describeOrder(o);
             const busy = cancel.isPending && cancel.variables === o.id;
@@ -170,7 +170,7 @@ export function OpenOrdersTable({
                     type="button"
                     onClick={() => cancel.mutate(o.id)}
                     disabled={busy}
-                    className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs text-muted hover:bg-surface-2 hover:text-down disabled:opacity-50"
+                    className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs text-muted glass-ghost hover:text-down disabled:opacity-50"
                     aria-label={`Cancel ${o.side} order for ${o.symbol}`}
                   >
                     {busy ? (
@@ -201,7 +201,7 @@ export function FillsTable({ fills, showSymbol = true }: { fills: Fill[]; showSy
     <div className="overflow-x-auto">
       <table className="w-full text-sm">
         <caption className="sr-only">Trade history</caption>
-        <thead className="border-b">
+        <thead>
           <tr>
             <th className={th}>Time</th>
             {showSymbol && <th className={th}>Symbol</th>}
@@ -211,7 +211,7 @@ export function FillsTable({ fills, showSymbol = true }: { fills: Fill[]; showSy
             <th className={cn(th, "text-right")}>Amount</th>
           </tr>
         </thead>
-        <tbody className="divide-y">
+        <tbody>
           {fills.map((f) => (
             <tr key={f.id}>
               <td className={cn(td, "text-muted")}>{when.format(new Date(f.createdAt))}</td>

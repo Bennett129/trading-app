@@ -35,10 +35,7 @@ export function SignInForm({ next, initialError }: { next: string; initialError:
 
   if (state.kind === "sent") {
     return (
-      <section
-        className="rounded-xl border bg-surface p-6 text-center shadow-sm"
-        aria-live="polite"
-      >
+      <section className="rounded-xl glass-panel p-6 text-center" aria-live="polite">
         <MailCheck className="mx-auto size-10 text-accent" aria-hidden />
         <h1 className="mt-4 text-xl font-semibold">Check your email</h1>
         <p className="mt-2 text-sm text-muted">
@@ -67,7 +64,7 @@ export function SignInForm({ next, initialError }: { next: string; initialError:
 
   const sending = state.kind === "sending";
   return (
-    <section className="rounded-xl border bg-surface p-6 shadow-sm">
+    <section className="rounded-xl glass-panel p-6">
       <h1 className="text-xl font-semibold">Sign in or create an account</h1>
       <p className="mt-1 text-sm text-muted">No password needed. We'll email you a sign-in link.</p>
 
@@ -92,7 +89,7 @@ export function SignInForm({ next, initialError }: { next: string; initialError:
             aria-invalid={Boolean(error)}
             aria-describedby={error ? `${emailId}-error` : undefined}
             placeholder="you@example.com"
-            className="h-10 w-full rounded-lg border bg-surface-2 px-3 text-sm focus:bg-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="h-10 w-full rounded-lg border bg-surface-2 px-3 text-sm focus:bg-surface focus:outline-none focus-visible:border-accent focus-visible:ring-1 focus-visible:ring-accent"
           />
         </div>
         {error && (
@@ -103,7 +100,7 @@ export function SignInForm({ next, initialError }: { next: string; initialError:
         <button
           type="submit"
           disabled={sending}
-          className="flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-accent text-sm font-semibold text-accent-fg hover:opacity-90 disabled:opacity-60"
+          className="flex h-10 w-full items-center justify-center gap-2 rounded-lg glass-tint text-sm font-semibold disabled:opacity-60"
         >
           {sending && <Loader2 className="size-4 animate-spin" aria-hidden />}
           {sending ? "Sending…" : "Email me a sign-in link"}

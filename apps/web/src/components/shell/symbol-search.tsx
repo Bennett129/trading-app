@@ -118,7 +118,7 @@ export function SymbolSearch() {
         onFocus={() => setOpen(true)}
         onBlur={() => setTimeout(() => setOpen(false), 120)}
         onKeyDown={onKeyDown}
-        className="h-9 w-full rounded-lg border bg-surface-2 pr-14 pl-9 text-sm placeholder:text-muted focus:bg-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="h-9 w-full rounded-lg glass-field pr-14 pl-9 text-sm placeholder:text-muted"
       />
       <kbd
         className={cn(
@@ -137,7 +137,7 @@ export function SymbolSearch() {
           role="listbox"
           aria-label="Matching stocks"
           aria-busy={waiting}
-          className="absolute inset-x-0 top-full z-50 mt-1 overflow-hidden rounded-lg border bg-surface shadow-lg"
+          className="absolute inset-x-0 top-full z-50 mt-1 overflow-hidden rounded-lg glass-pop"
         >
           {results.length === 0 ? (
             <p className="px-3 py-3 text-sm text-muted">

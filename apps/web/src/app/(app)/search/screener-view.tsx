@@ -141,7 +141,7 @@ export function ScreenerView() {
   return (
     <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_17rem]">
       <div className="min-w-0 space-y-3">
-        <section className="space-y-3 rounded-xl border bg-surface p-3" aria-label="Filters">
+        <section className="space-y-3 rounded-xl glass-panel p-3" aria-label="Filters">
           <form
             className="flex gap-2"
             onSubmit={(e) => {
@@ -165,13 +165,10 @@ export function ScreenerView() {
                 value={text}
                 onChange={(e) => setText(e.target.value)}
                 placeholder="Try: rsi<35 pe<25 tech insider>100k earnings<14"
-                className="h-9 w-full rounded-lg border bg-surface-2 pr-3 pl-8 text-sm focus:bg-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="h-9 w-full rounded-lg border bg-surface-2 pr-3 pl-8 text-sm focus:bg-surface focus:outline-none focus-visible:border-accent focus-visible:ring-1 focus-visible:ring-accent"
               />
             </div>
-            <button
-              type="submit"
-              className="h-9 rounded-lg bg-accent px-3 text-sm font-semibold text-accent-fg"
-            >
+            <button type="submit" className="h-9 rounded-lg glass-tint px-3 text-sm font-semibold">
               Apply
             </button>
           </form>
@@ -187,7 +184,7 @@ export function ScreenerView() {
                 type="button"
                 title={p.hint}
                 onClick={() => setFilters({ ...BASE, universe: filters.universe, ...p.filters })}
-                className="rounded-full border px-2.5 py-0.5 text-xs text-muted hover:border-accent/40 hover:text-accent"
+                className="rounded-full glass px-2.5 py-0.5 text-xs text-muted hover:text-accent"
               >
                 {p.name}
               </button>
@@ -207,7 +204,7 @@ export function ScreenerView() {
                   <button
                     type="button"
                     onClick={() => clear(c.key)}
-                    className="grid size-4 place-items-center rounded-full hover:bg-accent/20"
+                    className="grid size-4 place-items-center rounded-full glass-ghost"
                     aria-label={`Remove filter ${c.label}`}
                   >
                     <X className="size-3" />
@@ -225,8 +222,8 @@ export function ScreenerView() {
           )}
         </section>
 
-        <section className="rounded-xl border bg-surface" aria-label="Results">
-          <div className="flex flex-wrap items-center gap-2 border-b px-3 py-2 text-sm">
+        <section className="rounded-xl glass-panel" aria-label="Results">
+          <div className="flex flex-wrap items-center gap-2 px-3 py-2 text-sm">
             <span aria-live="polite">
               {q.isPending ? (
                 <span className="inline-flex items-center gap-2 text-muted">
@@ -245,7 +242,7 @@ export function ScreenerView() {
             <BulkAdd symbols={[...selected]} onDone={() => setSelected(new Set())} />
           </div>
           {result?.warnings.map((w) => (
-            <p key={w} className="border-b px-3 py-1.5 text-xs text-muted">
+            <p key={w} className="px-3 py-1.5 text-xs text-muted">
               {w}
             </p>
           ))}
@@ -254,7 +251,7 @@ export function ScreenerView() {
             <table className="w-full text-sm">
               <caption className="sr-only">Screener results</caption>
               <thead className="text-xs text-muted">
-                <tr className="border-b">
+                <tr>
                   <th className="w-8 px-3 py-2">
                     <input
                       type="checkbox"
@@ -287,7 +284,7 @@ export function ScreenerView() {
                   ))}
                 </tr>
               </thead>
-              <tbody className="divide-y">
+              <tbody>
                 {rows.map((r) => (
                   <tr key={r.symbol} className="hover:bg-surface-2/50">
                     <td className="px-3 py-1.5">
@@ -410,7 +407,7 @@ function FilterGrid({
                 [key]: opts.pct ? Number(raw) / 100 : Number(raw),
               } as Partial<ScreenFiltersInput>);
           }}
-          className="h-8 w-full rounded-lg border bg-surface-2 px-2 text-sm focus:bg-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="h-8 w-full rounded-lg border bg-surface-2 px-2 text-sm focus:bg-surface focus:outline-none focus-visible:border-accent focus-visible:ring-1 focus-visible:ring-accent"
         />
       </label>
     );
@@ -523,10 +520,10 @@ function SavedScreens({
   const id = useId();
   const sorted = useMemo(() => screens.data ?? [], [screens.data]);
   return (
-    <aside className="rounded-xl border bg-surface" aria-label="Saved screens">
-      <h2 className="border-b px-3 py-2 text-sm font-semibold">Saved screens</h2>
+    <aside className="rounded-xl glass-panel" aria-label="Saved screens">
+      <h2 className="px-3 py-2 text-sm font-semibold">Saved screens</h2>
       <form
-        className="flex gap-1 border-b p-2"
+        className="flex gap-1 p-2"
         onSubmit={(e) => {
           e.preventDefault();
           if (!name.trim()) return;
@@ -546,7 +543,7 @@ function SavedScreens({
         />
         <button
           type="submit"
-          className="grid size-8 place-items-center rounded-lg text-accent hover:bg-accent/10"
+          className="grid size-8 place-items-center rounded-lg text-accent glass-ghost"
           aria-label="Save current filters"
         >
           <Save className="size-4" />
@@ -559,7 +556,7 @@ function SavedScreens({
           new stocks match after the close.
         </p>
       ) : (
-        <ul className="divide-y">
+        <ul>
           {sorted.map((s) => (
             <li key={s.id} className="flex items-center gap-1 px-2 py-1.5">
               <button
@@ -589,7 +586,7 @@ function SavedScreens({
                 type="button"
                 onClick={() => m.remove.mutate(s.id)}
                 aria-label={`Delete ${s.name}`}
-                className="grid size-7 place-items-center rounded text-muted hover:text-down"
+                className="grid size-7 place-items-center rounded glass-ghost text-muted hover:text-down"
               >
                 <Trash2 className="size-3.5" />
               </button>

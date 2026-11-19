@@ -189,14 +189,14 @@ export function DashboardGrid() {
                   },
                 })
               }
-              className="inline-flex h-8 items-center gap-1.5 rounded-lg border px-3 text-sm text-muted hover:text-text"
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg glass px-3 text-sm text-muted hover:text-text"
             >
               <RotateCcw className="size-4" aria-hidden /> Reset
             </button>
             <button
               type="button"
               onClick={() => setEditing(false)}
-              className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-accent px-3 text-sm font-semibold text-accent-fg"
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg glass-tint px-3 text-sm font-semibold"
             >
               <Check className="size-4" aria-hidden /> Done
             </button>
@@ -208,7 +208,7 @@ export function DashboardGrid() {
           <button
             type="button"
             onClick={() => setEditing(true)}
-            className="inline-flex h-8 items-center gap-1.5 rounded-lg border px-3 text-sm text-muted hover:text-text"
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg glass px-3 text-sm text-muted hover:text-text"
           >
             <LayoutGrid className="size-4" aria-hidden /> Customize
           </button>
@@ -282,19 +282,18 @@ function WidgetFrame({
   const d = WIDGETS[widget.type];
   const settings = widgetSettings(widget);
   const { Component } = d;
-  const icon =
-    "grid size-6 place-items-center rounded text-muted hover:bg-surface-2 hover:text-text";
+  const icon = "grid size-6 place-items-center rounded  hover:text-text";
   return (
     <section
       aria-label={d.title}
       className={cn(
-        "flex h-full flex-col overflow-hidden rounded-xl border bg-surface",
+        "flex h-full flex-col overflow-hidden rounded-xl glass-panel",
         editing && "ring-1 ring-accent/30",
       )}
     >
       <header
         className={cn(
-          "flex h-9 shrink-0 items-center gap-1 border-b pr-1.5 pl-3",
+          "flex h-9 shrink-0 items-center gap-1 pr-1.5 pl-3",
           editing && "widget-drag cursor-move bg-surface-2/60",
         )}
       >
@@ -365,13 +364,13 @@ function SettingsPopover({
   const base = useId();
   if (fields.length === 0 && !editing) return null;
   const input =
-    "h-8 w-full rounded-lg border bg-surface-2 px-2 text-sm focus:bg-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+    "h-8 w-full rounded-lg border bg-surface-2 px-2 text-sm focus:bg-surface focus:outline-none focus-visible:border-accent focus-visible:ring-1 focus-visible:ring-accent";
   return (
     <Popover.Root>
       <Popover.Trigger asChild>
         <button
           type="button"
-          className="grid size-6 place-items-center rounded text-muted hover:bg-surface-2 hover:text-text"
+          className="grid size-6 place-items-center rounded  hover:text-text"
           aria-label={`${title} settings`}
         >
           <Settings2 className="size-3.5" />
@@ -381,7 +380,7 @@ function SettingsPopover({
         <Popover.Content
           align="end"
           sideOffset={6}
-          className="z-50 w-64 space-y-3 rounded-xl border bg-surface p-3 shadow-xl"
+          className="z-50 w-64 space-y-3 rounded-xl glass-pop p-3"
         >
           <p className="text-sm font-semibold">{title}</p>
           {fields.map((f) => {
@@ -444,7 +443,7 @@ function SettingsPopover({
             );
           })}
           {editing && (
-            <div className="flex items-center gap-3 border-t pt-3 text-xs">
+            <div className="flex items-center gap-3 pt-3 text-xs">
               <span className="text-muted">Size</span>
               <SizeButtons label="Width" onChange={(n) => onResize(n, 0)} />
               <SizeButtons label="Height" onChange={(n) => onResize(0, n)} />
@@ -458,7 +457,7 @@ function SettingsPopover({
 }
 
 function SizeButtons({ label, onChange }: { label: string; onChange: (n: number) => void }) {
-  const btn = "grid size-6 place-items-center rounded border text-muted hover:text-text";
+  const btn = "grid size-6 place-items-center rounded glass text-muted hover:text-text";
   return (
     <span className="flex items-center gap-1">
       <button
@@ -530,7 +529,7 @@ function AddWidgetMenu({
       <Popover.Trigger asChild>
         <button
           type="button"
-          className="inline-flex h-8 items-center gap-1.5 rounded-lg border px-3 text-sm font-medium"
+          className="inline-flex h-8 items-center gap-1.5 rounded-lg glass px-3 text-sm font-medium"
         >
           <Plus className="size-4" aria-hidden /> Add widget
         </button>
@@ -539,7 +538,7 @@ function AddWidgetMenu({
         <Popover.Content
           align="start"
           sideOffset={6}
-          className="z-50 max-h-[70vh] w-80 overflow-y-auto rounded-xl border bg-surface p-1 shadow-xl"
+          className="z-50 max-h-[70vh] w-80 overflow-y-auto rounded-xl glass-pop p-1"
         >
           {(Object.keys(WIDGETS) as WidgetType[]).map((t) => (
             <button
@@ -549,7 +548,7 @@ function AddWidgetMenu({
                 onAdd(t);
                 setOpen(false);
               }}
-              className="block w-full rounded-lg px-3 py-2 text-left hover:bg-surface-2"
+              className="block w-full rounded-lg px-3 py-2 text-left glass-ghost"
             >
               <span className="text-sm font-medium">{WIDGETS[t].title}</span>
               {present.includes(t) && <span className="ml-2 text-xs text-muted">(on board)</span>}

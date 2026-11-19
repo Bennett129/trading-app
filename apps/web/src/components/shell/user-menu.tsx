@@ -25,24 +25,20 @@ export function UserMenu({ email }: { email: string }) {
         <button
           type="button"
           aria-label={`Account menu for ${email}`}
-          className="ml-1 grid size-8 place-items-center rounded-full bg-accent/15 text-sm font-semibold text-accent uppercase hover:bg-accent/25"
+          className="ml-1 grid size-8 place-items-center rounded-full glass-tint text-sm font-semibold uppercase"
         >
           {email.charAt(0)}
         </button>
       </Popover.Trigger>
       <Popover.Portal>
-        <Popover.Content
-          align="end"
-          sideOffset={8}
-          className="z-50 w-64 rounded-xl border bg-surface p-1 shadow-xl"
-        >
+        <Popover.Content align="end" sideOffset={8} className="z-50 w-64 rounded-xl glass-pop p-1">
           <p className="truncate px-3 pt-2 pb-1 text-xs text-muted">Signed in as</p>
           <p className="truncate px-3 pb-2 text-sm font-medium">{email}</p>
-          <div className="my-1 border-t" />
+          <div className="my-1" />
           <Link
             href="/settings"
             onClick={() => setOpen(false)}
-            className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-surface-2"
+            className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm glass-ghost"
           >
             <Settings className="size-4 text-muted" aria-hidden /> Settings
           </Link>
@@ -50,7 +46,7 @@ export function UserMenu({ email }: { email: string }) {
             type="button"
             onClick={signOut}
             disabled={signingOut}
-            className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm hover:bg-surface-2 disabled:opacity-60"
+            className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm glass-ghost disabled:opacity-60"
           >
             <LogOut className="size-4 text-muted" aria-hidden />
             {signingOut ? "Signing out…" : "Sign out"}

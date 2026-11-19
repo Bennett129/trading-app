@@ -79,10 +79,8 @@ export function LayerChips({
             title={l.hint}
             onClick={() => toggle(l.id)}
             className={cn(
-              "rounded-full border px-2.5 py-0.5 text-xs transition-colors",
-              active
-                ? "border-accent/40 bg-accent/10 text-accent"
-                : "text-muted hover:border-text/30 hover:text-text",
+              "rounded-full glass px-2.5 py-0.5 text-xs transition-colors",
+              active ? "glass-tint" : "text-muted hover:text-text",
             )}
           >
             {l.label}

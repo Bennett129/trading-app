@@ -17,7 +17,7 @@ const statusSchema = z.object({
 });
 
 const input =
-  "h-9 w-full rounded-lg border bg-surface-2 px-3 font-mono text-sm focus:bg-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  "h-9 w-full rounded-lg border bg-surface-2 px-3 font-mono text-sm focus:bg-surface focus:outline-none focus-visible:border-accent focus-visible:ring-1 focus-visible:ring-accent";
 
 /**
  * Optional: the user's own free Alpaca key, so their prices come from their own account (not a
@@ -52,7 +52,7 @@ export function DataKeySettings() {
   const s = status.data;
 
   return (
-    <section className="mt-6 rounded-xl border bg-surface p-(--pad)" aria-labelledby="data-h">
+    <section className="mt-6 rounded-xl glass-panel p-(--pad)" aria-labelledby="data-h">
       <h2 id="data-h" className="flex items-center gap-2 text-base font-semibold">
         <KeyRound className="size-4" aria-hidden /> Market data
       </h2>
@@ -86,7 +86,7 @@ export function DataKeySettings() {
             type="button"
             onClick={() => remove.mutate()}
             disabled={remove.isPending}
-            className="ml-auto h-8 rounded-lg border px-3 text-sm text-down hover:bg-down/10"
+            className="ml-auto h-8 rounded-lg glass px-3 text-sm text-down"
           >
             Disconnect
           </button>
@@ -147,7 +147,7 @@ export function DataKeySettings() {
           <button
             type="submit"
             disabled={save.isPending}
-            className="flex h-9 items-center justify-center gap-2 rounded-lg bg-accent px-4 text-sm font-semibold text-accent-fg disabled:opacity-60"
+            className="flex h-9 items-center justify-center gap-2 rounded-lg glass-tint px-4 text-sm font-semibold disabled:opacity-60"
           >
             {save.isPending && <Loader2 className="size-4 animate-spin" aria-hidden />}
             Check & save

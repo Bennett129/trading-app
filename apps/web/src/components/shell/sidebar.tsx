@@ -32,21 +32,26 @@ export function Sidebar() {
       <aside
         aria-label="Main navigation"
         className={cn(
-          "fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r bg-surface transition-[transform,width] duration-200",
+          "fixed inset-y-0 left-0 z-40 flex w-64 flex-col glass-rail transition-[transform,width] duration-200",
           "md:sticky md:top-0 md:h-dvh md:translate-x-0",
           mobileNavOpen ? "translate-x-0" : "-translate-x-full",
           collapsed ? "md:w-16" : "md:w-60",
         )}
       >
-        <div className="flex h-14 items-center gap-2 border-b px-4">
+        <div className="flex h-14 items-center gap-2 px-4">
           <LineChart className="size-6 shrink-0 text-accent" aria-hidden />
-          <span className={cn("font-semibold tracking-tight", collapsed && "md:sr-only")}>
+          <span
+            className={cn(
+              "font-semibold tracking-tight",
+              collapsed && "md:sr-only",
+            )}
+          >
             Papertrade
           </span>
           <button
             type="button"
             onClick={() => setMobileNavOpen(false)}
-            className="ml-auto rounded-md p-1 text-muted hover:bg-surface-2 md:hidden"
+            className="ml-auto rounded-md p-1 text-muted glass-ghost md:hidden"
             aria-label="Close navigation"
           >
             <X className="size-5" />
@@ -64,8 +69,9 @@ export function Sidebar() {
                 className={cn(
                   "flex h-(--row) items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors",
                   active
-                    ? "bg-accent/10 text-accent"
-                    : "text-muted hover:bg-surface-2 hover:text-text",
+                    ? // ? "bg-accent/10 text-accent border-t border-accent/10 border-2"
+                      "glass-tint"
+                    : "text-muted glass-ghost hover:text-text",
                   collapsed && "md:justify-center md:px-0",
                 )}
               >
@@ -92,18 +98,22 @@ export function Sidebar() {
           })}
         </nav>
 
-        <div className="hidden border-t p-2 md:block">
+        <div className="hidden  p-2 md:block">
           <button
             type="button"
             onClick={() => update({ sidebarCollapsed: !collapsed })}
             className={cn(
-              "flex h-(--row) w-full items-center gap-3 rounded-lg px-3 text-sm text-muted hover:bg-surface-2 hover:text-text",
+              "flex h-(--row) w-full items-center gap-3 rounded-lg px-3 text-sm text-muted glass-ghost hover:text-text",
               collapsed && "justify-center px-0",
             )}
             aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
             aria-expanded={!collapsed}
           >
-            {collapsed ? <ChevronsRight className="size-5" /> : <ChevronsLeft className="size-5" />}
+            {collapsed ? (
+              <ChevronsRight className="size-5" />
+            ) : (
+              <ChevronsLeft className="size-5" />
+            )}
             {!collapsed && <span>Collapse</span>}
           </button>
         </div>

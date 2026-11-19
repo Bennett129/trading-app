@@ -49,7 +49,7 @@ export function AlertsList({
   }
   return (
     <div>
-      <ul className="divide-y">
+      <ul>
         {alerts.map((a) => (
           <li
             key={a.id}
@@ -84,7 +84,7 @@ export function AlertsList({
                 <button
                   type="button"
                   onClick={() => run(update.mutateAsync({ id: a.id, status: "disabled" }))}
-                  className="grid size-8 place-items-center rounded-md text-muted hover:bg-surface-2 hover:text-text"
+                  className="grid size-8 place-items-center rounded-md  hover:text-text"
                   aria-label={`Pause alert: ${describe(a)}`}
                 >
                   <Pause className="size-4" />
@@ -93,7 +93,7 @@ export function AlertsList({
                 <button
                   type="button"
                   onClick={() => run(update.mutateAsync({ id: a.id, status: "active" }))}
-                  className="grid size-8 place-items-center rounded-md text-muted hover:bg-surface-2 hover:text-text"
+                  className="grid size-8 place-items-center rounded-md  hover:text-text"
                   aria-label={`Re-arm alert: ${describe(a)}`}
                 >
                   <Play className="size-4" />
@@ -103,7 +103,7 @@ export function AlertsList({
                 type="button"
                 onClick={() => run(update.mutateAsync({ id: a.id, email: !a.email }))}
                 className={cn(
-                  "grid size-8 place-items-center rounded-md hover:bg-surface-2",
+                  "grid size-8 place-items-center rounded-md glass-ghost",
                   a.email ? "text-accent" : "text-muted hover:text-text",
                 )}
                 aria-label={
@@ -116,7 +116,7 @@ export function AlertsList({
               <button
                 type="button"
                 onClick={() => run(remove.mutateAsync(a.id))}
-                className="grid size-8 place-items-center rounded-md text-muted hover:bg-surface-2 hover:text-down"
+                className="grid size-8 place-items-center rounded-md  hover:text-down"
                 aria-label={`Delete alert: ${describe(a)}`}
               >
                 <Trash2 className="size-4" />
@@ -152,11 +152,11 @@ export function NewAlertForm({
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
 
   const input =
-    "h-9 w-full rounded-lg border bg-surface-2 px-3 text-sm focus:bg-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+    "h-9 w-full rounded-lg border bg-surface-2 px-3 text-sm focus:bg-surface focus:outline-none focus-visible:border-accent focus-visible:ring-1 focus-visible:ring-accent";
 
   return (
     <form
-      className="grid gap-2 border-b px-4 py-3 sm:grid-cols-[repeat(auto-fit,minmax(8rem,1fr))] sm:items-end"
+      className="grid gap-2 px-4 py-3 sm:grid-cols-[repeat(auto-fit,minmax(8rem,1fr))] sm:items-end"
       onSubmit={(e) => {
         e.preventDefault();
         create
@@ -247,7 +247,7 @@ export function NewAlertForm({
       <button
         type="submit"
         disabled={create.isPending}
-        className="flex h-9 items-center justify-center gap-2 rounded-lg bg-accent px-3 text-sm font-semibold text-accent-fg disabled:opacity-60"
+        className="flex h-9 items-center justify-center gap-2 rounded-lg glass-tint px-3 text-sm font-semibold disabled:opacity-60"
       >
         {create.isPending ? (
           <Loader2 className="size-4 animate-spin" aria-hidden />

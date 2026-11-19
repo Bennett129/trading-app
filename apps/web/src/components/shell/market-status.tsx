@@ -52,7 +52,7 @@ export function MarketStatus() {
 
   return (
     <div
-      className="hidden items-center gap-2 rounded-full border px-3 py-1 text-xs whitespace-nowrap text-muted lg:flex"
+      className="hidden items-center gap-2 rounded-full glass px-3 py-1 text-xs whitespace-nowrap text-muted lg:flex"
       title={live ? undefined : "Estimated from the clock; holidays not yet accounted for"}
     >
       <span className={cn("size-2 rounded-full", DOT[session])} aria-hidden />

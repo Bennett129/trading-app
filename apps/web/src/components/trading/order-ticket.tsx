@@ -50,7 +50,7 @@ function Segment<T extends string>({
 }) {
   const name = useId();
   return (
-    <fieldset className="grid auto-cols-fr grid-flow-col rounded-lg bg-surface-2 p-1">
+    <fieldset className="grid auto-cols-fr grid-flow-col rounded-lg glass-track p-1">
       <legend className="sr-only">{label}</legend>
       {options.map((o) => (
         <label key={o.id} className="cursor-pointer">
@@ -66,7 +66,7 @@ function Segment<T extends string>({
               "block rounded-md py-1.5 text-center text-sm font-medium transition-colors",
               "peer-focus-visible:outline-2 peer-focus-visible:outline-accent",
               value === o.id
-                ? cn("bg-surface shadow-sm", tone?.(o.id) ?? "text-text")
+                ? cn("glass", tone?.(o.id) ?? "text-text")
                 : "text-muted hover:text-text",
             )}
           >
@@ -107,7 +107,7 @@ function Field({
           autoComplete="off"
           {...input}
           className={cn(
-            "num h-10 w-full rounded-lg border bg-surface-2 pr-3 text-sm focus:bg-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+            "num h-10 w-full rounded-lg border bg-surface-2 pr-3 text-sm focus:bg-surface focus:outline-none focus-visible:border-accent focus-visible:ring-1 focus-visible:ring-accent",
             prefix ? "pl-7" : "pl-3",
           )}
         />
@@ -297,7 +297,7 @@ export function OrderTicket({ asset, lastPrice }: { asset: Asset; lastPrice: num
         : "Est. trigger";
 
   return (
-    <section aria-labelledby="ticket-h" className="rounded-xl border bg-surface p-4">
+    <section aria-labelledby="ticket-h" className="rounded-xl glass-panel p-4">
       <h2 id="ticket-h" className="mb-3 text-sm font-semibold">
         Trade {asset.symbol}
       </h2>
@@ -527,8 +527,8 @@ export function OrderTicket({ asset, lastPrice }: { asset: Asset; lastPrice: num
             type="submit"
             disabled={!canReview}
             className={cn(
-              "flex h-10 w-full items-center justify-center gap-2 rounded-lg text-sm font-semibold text-white disabled:opacity-50",
-              side === "buy" ? "bg-up" : "bg-down",
+              "flex h-10 w-full items-center justify-center gap-2 rounded-lg glass-tint text-sm font-semibold disabled:opacity-50",
+              side === "buy" ? "tint-up" : "tint-down",
             )}
           >
             {preview.isFetching && order && <Loader2 className="size-4 animate-spin" aria-hidden />}
@@ -560,7 +560,7 @@ export function OrderTicket({ asset, lastPrice }: { asset: Asset; lastPrice: num
             <button
               type="button"
               onClick={() => setStep("edit")}
-              className="h-10 flex-1 rounded-lg border text-sm font-medium hover:bg-surface-2"
+              className="h-10 flex-1 rounded-lg glass text-sm font-medium"
             >
               Edit
             </button>
@@ -569,8 +569,8 @@ export function OrderTicket({ asset, lastPrice }: { asset: Asset; lastPrice: num
               disabled={submit.isPending || !order}
               onClick={() => order && submit.mutate({ ...order, clientOrderId })}
               className={cn(
-                "flex h-10 flex-[2] items-center justify-center gap-2 rounded-lg text-sm font-semibold text-white disabled:opacity-60",
-                side === "buy" ? "bg-up" : "bg-down",
+                "flex h-10 flex-[2] items-center justify-center gap-2 rounded-lg glass-tint text-sm font-semibold disabled:opacity-60",
+                side === "buy" ? "tint-up" : "tint-down",
               )}
             >
               {submit.isPending && <Loader2 className="size-4 animate-spin" aria-hidden />}

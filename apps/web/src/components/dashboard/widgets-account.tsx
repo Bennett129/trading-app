@@ -56,7 +56,7 @@ export function PerformanceWidget({
               onClick={() => onSettings({ range: r })}
               className={cn(
                 "rounded px-1.5 py-0.5 text-[0.7rem] font-semibold",
-                settings.range === r ? "bg-accent/12 text-accent" : "text-muted hover:text-text",
+                settings.range === r ? "glass-tint" : "text-muted hover:text-text",
               )}
             >
               {r}
@@ -98,11 +98,7 @@ export function PositionsWidget({
   ];
   return (
     <div className="flex h-full flex-col">
-      <div
-        role="tablist"
-        aria-label="Positions and orders"
-        className="flex gap-1 border-b px-2 py-1.5"
-      >
+      <div role="tablist" aria-label="Positions and orders" className="flex gap-1 px-2 py-1.5">
         {tabs.map((t) => (
           <button
             key={t.id}
@@ -112,7 +108,7 @@ export function PositionsWidget({
             onClick={() => onSettings({ tab: t.id })}
             className={cn(
               "rounded-md px-2 py-0.5 text-xs font-medium",
-              settings.tab === t.id ? "bg-accent/12 text-accent" : "text-muted hover:text-text",
+              settings.tab === t.id ? "glass-tint" : "text-muted hover:text-text",
             )}
           >
             {t.label}
@@ -160,7 +156,7 @@ export function AlertsWidget() {
     );
   }
   return (
-    <ul className="h-full divide-y overflow-y-auto">
+    <ul className="h-full overflow-y-auto">
       {rows.map(({ a, level, distance }) => (
         <li key={a.id} className="flex items-center gap-2 px-3 py-1.5 text-sm">
           <SymbolLink symbol={a.symbol} className="w-14 shrink-0" />
@@ -203,7 +199,7 @@ const fmtDay = (d: string) => day.format(new Date(`${d}T00:00:00Z`));
 
 function FeedList({ events }: { events: FeedEvent[] }) {
   return (
-    <ul className="h-full divide-y overflow-y-auto">
+    <ul className="h-full overflow-y-auto">
       {events.map((e, i) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: events have no id
         <li key={i} className="flex gap-2 px-3 py-1.5 text-sm">

@@ -17,8 +17,8 @@ export function WatchButton({ symbol }: { symbol: string }) {
         <button
           type="button"
           className={cn(
-            "inline-flex h-7 items-center gap-1 rounded-md border px-2 text-xs font-medium",
-            watched ? "border-accent/40 text-accent" : "text-muted hover:text-text",
+            "inline-flex h-7 items-center gap-1 rounded-md glass px-2 text-xs font-medium",
+            watched ? "glass-tint" : "text-muted hover:text-text",
           )}
           aria-label={watched ? `${symbol} is on your watchlist` : `Add ${symbol} to a watchlist`}
         >
@@ -30,7 +30,7 @@ export function WatchButton({ symbol }: { symbol: string }) {
         <Popover.Content
           align="start"
           sideOffset={6}
-          className="z-50 w-56 rounded-xl border bg-surface p-2 shadow-xl"
+          className="z-50 w-56 rounded-xl glass-pop p-2"
         >
           <p className="px-2 pb-1 text-xs font-medium text-muted">Watchlists</p>
           {(lists.data ?? []).map((l) => {
@@ -38,7 +38,7 @@ export function WatchButton({ symbol }: { symbol: string }) {
             return (
               <label
                 key={l.id}
-                className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-sm hover:bg-surface-2"
+                className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-sm glass-ghost"
               >
                 <input
                   type="checkbox"

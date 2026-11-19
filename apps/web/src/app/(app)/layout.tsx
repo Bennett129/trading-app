@@ -23,7 +23,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         <main id="main" className="mx-auto w-full max-w-7xl flex-1 p-4 md:p-6">
           {children}
         </main>
-        <footer className="border-t px-6 py-3 text-xs text-muted">
+        <footer className="px-6 py-3 text-xs text-muted">
           Simulated trading. Fills are approximations. Not investment advice.
         </footer>
       </div>

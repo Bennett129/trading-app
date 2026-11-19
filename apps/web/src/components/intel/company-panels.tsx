@@ -40,8 +40,8 @@ export function CompanyPanels({
   };
 
   return (
-    <section aria-label={`${symbol} company data`} className="rounded-xl border bg-surface">
-      <div role="tablist" aria-label="Company data" className="flex gap-1 border-b px-2 pt-2">
+    <section aria-label={`${symbol} company data`} className="rounded-xl glass-panel">
+      <div role="tablist" aria-label="Company data" className="flex gap-1 px-2 pt-2">
         {TABS.map((t, i) => (
           <button
             key={t}
@@ -267,7 +267,7 @@ function AnalystsPanel({ symbol }: { symbol: string }) {
         {a.changes.length === 0 ? (
           <p className="text-sm text-muted">None reported.</p>
         ) : (
-          <ul className="divide-y text-sm">
+          <ul className="text-sm">
             {a.changes.slice(0, 12).map((c) => (
               <li key={`${c.date}-${c.firm}`} className="flex flex-wrap gap-x-2 py-1.5">
                 <span className="num w-20 text-muted">{c.date.slice(0, 10)}</span>
@@ -383,7 +383,7 @@ function InsidersPanel({ symbol }: { symbol: string }) {
                 <th className="py-1 text-right font-medium">Value</th>
               </tr>
             </thead>
-            <tbody className="divide-y">
+            <tbody>
               {trades.slice(0, 40).map((t) => (
                 <tr key={`${t.url}-${t.date}-${t.shares}`}>
                   <td className="num py-1.5 pr-3 whitespace-nowrap text-muted">{t.date}</td>
@@ -436,7 +436,7 @@ const KIND_LABEL: Record<ChartEvent["kind"], string> = {
 export function EventList({ events, empty }: { events: ChartEvent[]; empty: ReactNode }) {
   if (events.length === 0) return <p className="text-sm text-muted">{empty}</p>;
   return (
-    <ul className="divide-y text-sm">
+    <ul className="text-sm">
       {events.map((e, i) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: events have no id and can repeat
         <li key={i} className="flex gap-3 py-1.5">

@@ -11,11 +11,11 @@ import { UserMenu } from "./user-menu";
 export function TopBar({ email }: { email: string }) {
   const { setMobileNavOpen } = usePreferences();
   return (
-    <header className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b bg-surface/85 px-4 backdrop-blur">
+    <header className="sticky top-0 z-20 flex h-14 items-center gap-3 bg-surface/85 px-4 backdrop-blur">
       <button
         type="button"
         onClick={() => setMobileNavOpen(true)}
-        className="grid size-9 place-items-center rounded-lg text-muted hover:bg-surface-2 md:hidden"
+        className="grid size-9 place-items-center rounded-lg text-muted glass-ghost md:hidden"
         aria-label="Open navigation"
       >
         <Menu className="size-5" />

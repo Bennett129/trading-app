@@ -31,7 +31,7 @@ const PALETTE_LABEL: Record<Preferences["palette"], string> = {
 
 function Row({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return (
-    <div className="grid gap-3 border-b py-(--pad) last:border-0 sm:grid-cols-[14rem_1fr] sm:items-center">
+    <div className="grid gap-3 py-(--pad) sm:grid-cols-[14rem_1fr] sm:items-center">
       <div>
         <p className="text-sm font-medium">{label}</p>
         {hint && <p className="text-xs text-muted">{hint}</p>}
@@ -57,7 +57,7 @@ function Segmented<T extends string>({
   const name = useId();
   // Native radios: arrow-key navigation and screen-reader semantics for free.
   return (
-    <fieldset className="inline-flex flex-wrap rounded-lg border bg-surface-2 p-1">
+    <fieldset className="inline-flex flex-wrap rounded-lg glass-track p-1">
       <legend className="sr-only">{label}</legend>
       {options.map((opt) => (
         <label key={opt} className="cursor-pointer">
@@ -73,7 +73,7 @@ function Segmented<T extends string>({
             className={cn(
               "block rounded-md px-3 py-1.5 text-sm capitalize transition-colors",
               "peer-focus-visible:outline-2 peer-focus-visible:outline-accent",
-              value === opt ? "bg-surface text-text shadow-sm" : "text-muted hover:text-text",
+              value === opt ? "glass text-text" : "text-muted hover:text-text",
             )}
           >
             {render(opt)}
@@ -92,7 +92,7 @@ export function AppearanceSettings() {
   useEffect(() => setMounted(true), []);
 
   return (
-    <section className="rounded-xl border bg-surface px-(--pad)" aria-labelledby="appearance-h">
+    <section className="rounded-xl glass-panel px-(--pad)" aria-labelledby="appearance-h">
       <h2 id="appearance-h" className="pt-(--pad) text-base font-semibold">
         Appearance
       </h2>

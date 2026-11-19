@@ -268,15 +268,15 @@ export function StockView({ asset, source }: { asset: Asset; source: DataSource 
 
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="min-w-0 space-y-4">
-          <section className="rounded-xl border bg-surface" aria-label={`${symbol} price chart`}>
-            <div className="flex flex-wrap items-center gap-2 border-b px-3 py-2">
+          <section className="rounded-xl glass-panel" aria-label={`${symbol} price chart`}>
+            <div className="flex flex-wrap items-center gap-2 px-3 py-2">
               <RangeTabs value={range} onChange={setRange} />
               <div className="ml-auto flex items-center gap-1">
                 <DrawTools value={tool} onChange={setTool} />
                 <StyleToggle value={style} onChange={setStyle} />
               </div>
             </div>
-            <div className="border-b px-3 py-2">
+            <div className="px-3 py-2">
               <LayerChips
                 on={layers}
                 toggle={toggleLayer}
@@ -307,7 +307,7 @@ export function StockView({ asset, source }: { asset: Asset; source: DataSource 
                 <Overlay>No trading data for this range.</Overlay>
               ) : null}
             </div>
-            <div className="flex flex-wrap items-center gap-x-3 border-t px-3 py-1.5 text-xs text-muted">
+            <div className="flex flex-wrap items-center gap-x-3 px-3 py-1.5 text-xs text-muted">
               <span>Drag a solid or dashed line to move your order or alert.</span>
               {lineMessage && (
                 <span role="status" className={lineMessage.ok ? "text-up" : "text-down"}>
@@ -331,13 +331,13 @@ export function StockView({ asset, source }: { asset: Asset; source: DataSource 
             eventsError={events.error}
           />
 
-          <section aria-label={`${symbol} alerts`} className="rounded-xl border bg-surface">
-            <h2 className="border-b px-4 py-3 text-sm font-semibold">Price alerts</h2>
+          <section aria-label={`${symbol} alerts`} className="rounded-xl glass-panel">
+            <h2 className="px-4 py-3 text-sm font-semibold">Price alerts</h2>
             <NewAlertForm symbol={symbol} lastPrice={snap?.price ?? null} />
             <AlertsList alerts={symbolAlerts.data ?? []} showSymbol={false} />
           </section>
 
-          <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-(--border) text-sm sm:grid-cols-3 2xl:grid-cols-6">
+          <dl className="grid grid-cols-2 overflow-hidden rounded-xl glass-panel text-sm sm:grid-cols-3 2xl:grid-cols-6">
             <Stat label="Open" value={formatPrice(snap?.open)} />
             <Stat label="High" value={formatPrice(snap?.high)} />
             <Stat label="Low" value={formatPrice(snap?.low)} />
@@ -389,7 +389,7 @@ function Overlay({ children }: { children: React.ReactNode }) {
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="bg-surface px-3 py-2">
+    <div className="px-3 py-2">
       <dt className="text-xs text-muted">{label}</dt>
       <dd className="num font-medium">{value}</dd>
     </div>
@@ -415,7 +415,7 @@ function RangeTabs({ value, onChange }: { value: RangeState; onChange: (r: Range
               className={cn(
                 "block rounded-md px-2.5 py-1 text-xs font-semibold transition-colors",
                 "peer-focus-visible:outline-2 peer-focus-visible:outline-accent",
-                value.range === r ? "bg-accent/12 text-accent" : "text-muted hover:text-text",
+                value.range === r ? "glass-tint" : "text-muted hover:text-text",
               )}
             >
               {r === "ALL" ? "All" : r}
@@ -446,7 +446,7 @@ function CustomRange({ value, onApply }: { value: RangeState; onApply: (r: Range
           aria-pressed={active}
           className={cn(
             "inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-semibold",
-            active ? "bg-accent/12 text-accent" : "text-muted hover:text-text",
+            active ? "glass-tint" : "text-muted hover:text-text",
           )}
         >
           <CalendarRange className="size-3.5" aria-hidden />
@@ -457,7 +457,7 @@ function CustomRange({ value, onApply }: { value: RangeState; onApply: (r: Range
         <Popover.Content
           align="start"
           sideOffset={8}
-          className="z-50 w-72 space-y-3 rounded-xl border bg-surface p-4 shadow-xl"
+          className="z-50 w-72 space-y-3 rounded-xl glass-pop p-4"
         >
           <p className="text-sm font-medium">Custom range</p>
           <div className="grid grid-cols-2 gap-2">
@@ -498,7 +498,7 @@ function CustomRange({ value, onApply }: { value: RangeState; onApply: (r: Range
               onApply({ range: "custom", from, to });
               setOpen(false);
             }}
-            className="h-9 w-full rounded-lg bg-accent text-sm font-semibold text-accent-fg disabled:opacity-50"
+            className="h-9 w-full rounded-lg glass-tint text-sm font-semibold disabled:opacity-50"
           >
             Apply
           </button>
@@ -520,7 +520,7 @@ function StyleToggle({
     { id: "candles", label: "Candles", Icon: CandlestickChart },
   ];
   return (
-    <fieldset className="flex rounded-md border p-0.5">
+    <fieldset className="flex rounded-md glass-track p-0.5">
       <legend className="sr-only">Chart style</legend>
       {options.map(({ id, label, Icon }) => (
         <button
@@ -531,7 +531,7 @@ function StyleToggle({
           onClick={() => onChange(id)}
           className={cn(
             "grid size-7 place-items-center rounded",
-            value === id ? "bg-surface-2 text-text" : "text-muted hover:text-text",
+            value === id ? "glass text-text" : "text-muted hover:text-text",
           )}
         >
           <Icon className="size-4" aria-hidden />
@@ -548,7 +548,7 @@ function PositionCard({ symbol }: { symbol: string }) {
   if (!pos) return null;
   const qty = pos.qty.replace(/\.?0+$/, "");
   return (
-    <section aria-label={`Your ${symbol} position`} className="rounded-xl border bg-surface p-4">
+    <section aria-label={`Your ${symbol} position`} className="rounded-xl glass-panel p-4">
       <h2 className="mb-3 text-sm font-semibold">Your position</h2>
       <dl className="grid grid-cols-2 gap-3 text-sm">
         <div>
@@ -582,12 +582,12 @@ function SymbolActivity({ symbol }: { symbol: string }) {
   if (!open.data?.length && !fills.data?.length) return null;
   return (
     <div className="grid gap-4 2xl:grid-cols-2">
-      <section aria-label={`Open ${symbol} orders`} className="rounded-xl border bg-surface">
-        <h2 className="border-b px-4 py-3 text-sm font-semibold">Open orders</h2>
+      <section aria-label={`Open ${symbol} orders`} className="rounded-xl glass-panel">
+        <h2 className="px-4 py-3 text-sm font-semibold">Open orders</h2>
         <OpenOrdersTable orders={open.data ?? []} showSymbol={false} />
       </section>
-      <section aria-label={`${symbol} trades`} className="rounded-xl border bg-surface">
-        <h2 className="border-b px-4 py-3 text-sm font-semibold">Your trades</h2>
+      <section aria-label={`${symbol} trades`} className="rounded-xl glass-panel">
+        <h2 className="px-4 py-3 text-sm font-semibold">Your trades</h2>
         <FillsTable fills={fills.data ?? []} showSymbol={false} />
       </section>
     </div>
@@ -657,7 +657,7 @@ function DrawTools({
     { id: "trendline", label: "Trendline alert: click two points", Icon: TrendingUp },
   ];
   return (
-    <fieldset className="flex rounded-md border p-0.5">
+    <fieldset className="flex rounded-md glass-track p-0.5">
       <legend className="sr-only">Drawing tools</legend>
       {tools.map(({ id, label, Icon }) => (
         <button
@@ -668,7 +668,7 @@ function DrawTools({
           onClick={() => onChange(value === id ? null : id)}
           className={cn(
             "grid size-7 place-items-center rounded",
-            value === id ? "bg-accent/15 text-accent" : "text-muted hover:text-text",
+            value === id ? "glass-tint" : "text-muted hover:text-text",
           )}
         >
           <Icon className="size-4" aria-hidden />

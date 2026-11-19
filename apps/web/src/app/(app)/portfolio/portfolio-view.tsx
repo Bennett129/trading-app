@@ -20,7 +20,7 @@ function Card({
   subClass?: string;
 }) {
   return (
-    <div className="rounded-xl border bg-surface p-(--pad)">
+    <div className="rounded-xl glass-panel p-(--pad)">
       <p className="text-xs text-muted">{label}</p>
       <p className="num mt-1 text-xl font-semibold tracking-tight">{value}</p>
       {sub && <p className={cn("num mt-0.5 text-xs", subClass ?? "text-muted")}>{sub}</p>}
@@ -39,8 +39,8 @@ function Panel({
 }) {
   const id = useId();
   return (
-    <section aria-labelledby={id} className="rounded-xl border bg-surface">
-      <h2 id={id} className="flex items-center gap-2 border-b px-4 py-3 text-sm font-semibold">
+    <section aria-labelledby={id} className="rounded-xl glass-panel">
+      <h2 id={id} className="flex items-center gap-2 px-4 py-3 text-sm font-semibold">
         {title}
         {count != null && count > 0 && (
           <span className="rounded-full bg-surface-2 px-2 text-xs font-medium text-muted">
@@ -101,8 +101,8 @@ export function PortfolioView() {
         />
       </div>
 
-      <section aria-label="Account value chart" className="rounded-xl border bg-surface">
-        <div className="flex items-center border-b px-3 py-2">
+      <section aria-label="Account value chart" className="rounded-xl glass-panel">
+        <div className="flex items-center px-3 py-2">
           <fieldset className="flex">
             <legend className="sr-only">Chart range</legend>
             {EQUITY_RANGES.map((r) => (
@@ -118,7 +118,7 @@ export function PortfolioView() {
                   className={cn(
                     "block rounded-md px-2.5 py-1 text-xs font-semibold",
                     "peer-focus-visible:outline-2 peer-focus-visible:outline-accent",
-                    range === r ? "bg-accent/12 text-accent" : "text-muted hover:text-text",
+                    range === r ? "glass-tint" : "text-muted hover:text-text",
                   )}
                 >
                   {r === "ALL" ? "All" : r}

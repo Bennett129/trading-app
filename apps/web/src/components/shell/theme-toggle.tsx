@@ -14,7 +14,7 @@ export function ThemeToggle() {
     <button
       type="button"
       onClick={() => setTheme(dark ? "light" : "dark")}
-      className="grid size-9 place-items-center rounded-lg text-muted hover:bg-surface-2 hover:text-text"
+      className="grid size-9 place-items-center rounded-lg text-muted glass-ghost hover:text-text"
       aria-label={dark ? "Switch to light theme" : "Switch to dark theme"}
     >
       {/* Render both icons until mounted to avoid a hydration mismatch. */}

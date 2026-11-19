@@ -17,7 +17,7 @@ import { useReplay, useReplayMutations, useReplays } from "@/lib/replay";
 
 const SPEEDS = [1, 5, 20] as const;
 const input =
-  "h-9 w-full rounded-lg border bg-surface-2 px-3 text-sm focus:bg-surface focus:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  "h-9 w-full rounded-lg border bg-surface-2 px-3 text-sm focus:bg-surface focus:outline-none focus-visible:border-accent focus-visible:ring-1 focus-visible:ring-accent";
 
 export function ReplayPage() {
   const [active, setActive] = useState<string | null>(null);
@@ -41,7 +41,7 @@ function ReplayStart({ onOpen }: { onOpen: (id: string) => void }) {
   return (
     <div className="grid items-start gap-4 lg:grid-cols-[22rem_minmax(0,1fr)]">
       <form
-        className="space-y-3 rounded-xl border bg-surface p-4"
+        className="space-y-3 rounded-xl glass-panel p-4"
         onSubmit={(e) => {
           e.preventDefault();
           m.create.mutate(
@@ -118,7 +118,7 @@ function ReplayStart({ onOpen }: { onOpen: (id: string) => void }) {
         <button
           type="submit"
           disabled={m.create.isPending}
-          className="flex h-9 w-full items-center justify-center gap-2 rounded-lg bg-accent text-sm font-semibold text-accent-fg disabled:opacity-60"
+          className="flex h-9 w-full items-center justify-center gap-2 rounded-lg glass-tint text-sm font-semibold disabled:opacity-60"
         >
           {m.create.isPending && <Loader2 className="size-4 animate-spin" aria-hidden />}
           Start replay
@@ -130,10 +130,10 @@ function ReplayStart({ onOpen }: { onOpen: (id: string) => void }) {
         )}
       </form>
 
-      <section className="rounded-xl border bg-surface" aria-label="Your replays">
-        <h2 className="border-b px-4 py-3 text-sm font-semibold">Your replays</h2>
+      <section className="rounded-xl glass-panel" aria-label="Your replays">
+        <h2 className="px-4 py-3 text-sm font-semibold">Your replays</h2>
         {sessions.data?.length ? (
-          <ul className="divide-y">
+          <ul>
             {sessions.data.map((s) => {
               const pnl = s.equity - Number(s.startingCash);
               return (
@@ -163,7 +163,7 @@ function ReplayStart({ onOpen }: { onOpen: (id: string) => void }) {
                   <button
                     type="button"
                     onClick={() => m.remove.mutate(s.id)}
-                    className="grid size-8 place-items-center rounded-md text-muted hover:text-down"
+                    className="grid size-8 place-items-center rounded-md glass-ghost text-muted hover:text-down"
                     aria-label={`Delete ${s.symbol} replay`}
                   >
                     <Trash2 className="size-4" />
@@ -277,7 +277,7 @@ function ReplaySession({ id, onClose }: { id: string; onClose: () => void }) {
         <button
           type="button"
           onClick={onClose}
-          className="inline-flex h-8 items-center gap-1 rounded-lg border px-2.5 text-sm text-muted hover:text-text"
+          className="inline-flex h-8 items-center gap-1 rounded-lg glass px-2.5 text-sm text-muted hover:text-text"
         >
           <X className="size-4" aria-hidden /> All replays
         </button>
@@ -292,13 +292,13 @@ function ReplaySession({ id, onClose }: { id: string; onClose: () => void }) {
       </div>
 
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
-        <section className="rounded-xl border bg-surface" aria-label="Replay chart">
-          <div className="flex flex-wrap items-center gap-2 border-b px-3 py-2">
+        <section className="rounded-xl glass-panel" aria-label="Replay chart">
+          <div className="flex flex-wrap items-center gap-2 px-3 py-2">
             <button
               type="button"
               onClick={() => setPlaying(!playing)}
               disabled={v.done}
-              className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-accent px-3 text-sm font-semibold text-accent-fg disabled:opacity-50"
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg glass-tint px-3 text-sm font-semibold disabled:opacity-50"
             >
               {playing ? (
                 <Pause className="size-4" aria-hidden />
@@ -311,11 +311,11 @@ function ReplaySession({ id, onClose }: { id: string; onClose: () => void }) {
               type="button"
               onClick={() => m.step.mutate(1)}
               disabled={v.done || playing}
-              className="inline-flex h-8 items-center gap-1 rounded-lg border px-2.5 text-sm disabled:opacity-50"
+              className="inline-flex h-8 items-center gap-1 rounded-lg glass px-2.5 text-sm disabled:opacity-50"
             >
               <SkipForward className="size-4" aria-hidden /> Next bar
             </button>
-            <fieldset className="flex rounded-lg border p-0.5">
+            <fieldset className="flex rounded-lg glass-track p-0.5">
               <legend className="sr-only">Speed</legend>
               {SPEEDS.map((s) => (
                 <button
@@ -325,7 +325,7 @@ function ReplaySession({ id, onClose }: { id: string; onClose: () => void }) {
                   onClick={() => setSpeed(s)}
                   className={cn(
                     "inline-flex h-7 items-center gap-0.5 rounded-md px-2 text-xs font-medium",
-                    speed === s ? "bg-accent/12 text-accent" : "text-muted hover:text-text",
+                    speed === s ? "glass-tint" : "text-muted hover:text-text",
                   )}
                 >
                   {s > 1 && <FastForward className="size-3" aria-hidden />}
@@ -355,13 +355,11 @@ function ReplaySession({ id, onClose }: { id: string; onClose: () => void }) {
             markers={markers}
             className="h-[min(60vh,460px)] min-h-72"
           />
-          {m.step.error && (
-            <p className="border-t px-3 py-1.5 text-xs text-down">{m.step.error.message}</p>
-          )}
+          {m.step.error && <p className="px-3 py-1.5 text-xs text-down">{m.step.error.message}</p>}
         </section>
 
         <aside className="space-y-4">
-          <section className="rounded-xl border bg-surface p-4" aria-label="Practice account">
+          <section className="rounded-xl glass-panel p-4" aria-label="Practice account">
             <dl className="grid grid-cols-2 gap-3 text-sm">
               <div>
                 <dt className="text-xs text-muted">Equity</dt>
@@ -411,7 +409,7 @@ function PracticeTicket({ view }: { view: ReplayView }) {
   const est = Number(qty) * (type === "market" ? last : Number(price) || last);
   return (
     <form
-      className="space-y-3 rounded-xl border bg-surface p-4"
+      className="space-y-3 rounded-xl glass-panel p-4"
       aria-label="Practice order"
       onSubmit={(e) => {
         e.preventDefault();
@@ -424,7 +422,7 @@ function PracticeTicket({ view }: { view: ReplayView }) {
         });
       }}
     >
-      <div className="grid grid-cols-2 gap-1 rounded-lg bg-surface-2 p-1">
+      <div className="grid grid-cols-2 gap-1 rounded-lg glass-track p-1">
         {(["buy", "sell"] as const).map((s) => (
           <button
             key={s}
@@ -433,7 +431,11 @@ function PracticeTicket({ view }: { view: ReplayView }) {
             onClick={() => setSide(s)}
             className={cn(
               "h-8 rounded-md text-sm font-semibold capitalize",
-              side === s ? (s === "buy" ? "bg-up text-white" : "bg-down text-white") : "text-muted",
+              side === s
+                ? s === "buy"
+                  ? "glass-tint tint-up"
+                  : "glass-tint tint-down"
+                : "text-muted hover:text-text",
             )}
           >
             {s}
@@ -490,7 +492,7 @@ function PracticeTicket({ view }: { view: ReplayView }) {
       <button
         type="submit"
         disabled={view.done || m.order.isPending}
-        className="h-9 w-full rounded-lg bg-accent text-sm font-semibold text-accent-fg disabled:opacity-50"
+        className="h-9 w-full rounded-lg glass-tint text-sm font-semibold disabled:opacity-50"
       >
         Place practice order
       </button>
@@ -507,9 +509,9 @@ function OrdersAndFills({ view, onCancel }: { view: ReplayView; onCancel: (id: s
   const open = view.orders.filter((o) => o.status === "open");
   const rejected = view.orders.filter((o) => o.status === "rejected").slice(-3);
   return (
-    <section className="rounded-xl border bg-surface" aria-label="Practice orders and fills">
-      <h3 className="border-b px-4 py-2 text-sm font-semibold">Orders & fills</h3>
-      <ul className="divide-y text-sm">
+    <section className="rounded-xl glass-panel" aria-label="Practice orders and fills">
+      <h3 className="px-4 py-2 text-sm font-semibold">Orders & fills</h3>
+      <ul className="text-sm">
         {open.map((o) => (
           <li key={o.id} className="flex items-center gap-2 px-4 py-1.5">
             <span className={o.side === "buy" ? "text-up" : "text-down"}>{o.side}</span>

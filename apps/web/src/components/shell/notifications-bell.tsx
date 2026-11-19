@@ -47,7 +47,7 @@ export function NotificationsBell() {
       <Popover.Trigger asChild>
         <button
           type="button"
-          className="relative grid size-9 place-items-center rounded-lg text-muted hover:bg-surface-2 hover:text-text"
+          className="relative grid size-9 place-items-center rounded-lg text-muted glass-ghost hover:text-text"
           aria-label={unread ? `Notifications, ${unread} unread` : "Notifications"}
         >
           <Bell className={cn("size-5", pulse && "motion-safe:animate-bounce")} />
@@ -62,9 +62,9 @@ export function NotificationsBell() {
         <Popover.Content
           align="end"
           sideOffset={8}
-          className="z-50 w-[22rem] max-w-[calc(100vw-2rem)] rounded-xl border bg-surface shadow-xl"
+          className="z-50 w-[22rem] max-w-[calc(100vw-2rem)] rounded-xl glass-pop"
         >
-          <div className="flex items-center justify-between border-b px-4 py-3">
+          <div className="flex items-center justify-between px-4 py-3">
             <h2 className="text-sm font-semibold">Notifications</h2>
             {unread > 0 && (
               <button
@@ -85,7 +85,7 @@ export function NotificationsBell() {
               </p>
             </div>
           ) : (
-            <ul className="max-h-96 divide-y overflow-y-auto">
+            <ul className="max-h-96 overflow-y-auto">
               {items.map((n) => {
                 const Icon = ICON[n.kind];
                 const content = (
@@ -116,18 +116,14 @@ export function NotificationsBell() {
                 return (
                   <li key={n.id}>
                     {n.link ? (
-                      <Link
-                        href={n.link}
-                        onClick={onClick}
-                        className="block px-4 py-3 hover:bg-surface-2"
-                      >
+                      <Link href={n.link} onClick={onClick} className="block px-4 py-3 glass-ghost">
                         {content}
                       </Link>
                     ) : (
                       <button
                         type="button"
                         onClick={onClick}
-                        className="block w-full px-4 py-3 text-left hover:bg-surface-2"
+                        className="block w-full px-4 py-3 text-left glass-ghost"
                       >
                         {content}
                       </button>
@@ -137,7 +133,7 @@ export function NotificationsBell() {
               })}
             </ul>
           )}
-          <div className="border-t px-4 py-2 text-right">
+          <div className="px-4 py-2 text-right">
             <Link
               href="/alerts"
               onClick={() => setOpen(false)}

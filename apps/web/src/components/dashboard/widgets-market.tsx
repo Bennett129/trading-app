@@ -61,7 +61,7 @@ export function WatchlistWidget({
     <div className="flex h-full flex-col">
       {naming ? (
         <form
-          className="flex items-center gap-1 border-b px-3 py-1.5"
+          className="flex items-center gap-1 px-3 py-1.5"
           onSubmit={(e) => {
             e.preventDefault();
             const name = newName.trim();
@@ -88,22 +88,22 @@ export function WatchlistWidget({
             onKeyDown={(e) => e.key === "Escape" && setNaming(false)}
             maxLength={40}
             placeholder="New list name"
-            className="h-7 min-w-0 flex-1 rounded-md bg-surface-2 px-2 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="h-7 min-w-0 flex-1 rounded-md bg-surface-2 px-2 text-sm focus:outline-none focus-visible:border-accent focus-visible:ring-1 focus-visible:ring-accent"
           />
-          <button type="submit" className="h-7 rounded-md px-2 text-xs font-medium text-accent">
+          <button type="submit" className="h-7 rounded-md glass-tint px-2 text-xs font-medium">
             Create
           </button>
           <button
             type="button"
             onClick={() => setNaming(false)}
-            className="grid size-7 place-items-center rounded-md text-muted hover:text-text"
+            className="grid size-7 place-items-center rounded-md glass-ghost text-muted hover:text-text"
             aria-label="Cancel"
           >
             <X className="size-3.5" />
           </button>
         </form>
       ) : (
-        <div className="flex items-center gap-1 border-b px-3 py-1.5">
+        <div className="flex items-center gap-1 px-3 py-1.5">
           <label htmlFor={selectId} className="sr-only">
             Watchlist
           </label>
@@ -134,7 +134,7 @@ export function WatchlistWidget({
                   setConfirming(false);
                 }}
                 onBlur={() => setConfirming(false)}
-                className="h-7 rounded-md bg-down/10 px-2 text-xs font-medium text-down"
+                className="h-7 rounded-md glass-tint tint-down px-2 text-xs font-medium"
               >
                 Delete “{list.name}”?
               </button>
@@ -142,7 +142,7 @@ export function WatchlistWidget({
               <button
                 type="button"
                 onClick={() => setConfirming(true)}
-                className="grid size-7 place-items-center rounded-md text-muted hover:bg-surface-2 hover:text-down"
+                className="grid size-7 place-items-center rounded-md  hover:text-down"
                 aria-label={`Delete watchlist ${list.name}`}
               >
                 <Trash2 className="size-3.5" />
@@ -150,7 +150,7 @@ export function WatchlistWidget({
             ))}
         </div>
       )}
-      <ul className="min-h-0 flex-1 divide-y overflow-y-auto">
+      <ul className="min-h-0 flex-1 overflow-y-auto">
         {symbols.length === 0 && (
           <li className="p-4 text-center text-sm text-muted">Add a symbol below.</li>
         )}
@@ -173,7 +173,7 @@ export function WatchlistWidget({
           );
         })}
       </ul>
-      <form onSubmit={add} className="flex items-center gap-1 border-t px-3 py-1.5">
+      <form onSubmit={add} className="flex items-center gap-1 px-3 py-1.5">
         <label htmlFor={addId} className="sr-only">
           Add symbol
         </label>
@@ -183,11 +183,11 @@ export function WatchlistWidget({
           onChange={(e) => setAdding(e.target.value.toUpperCase())}
           placeholder="Add symbol"
           maxLength={10}
-          className="h-7 min-w-0 flex-1 rounded-md bg-surface-2 px-2 font-mono text-xs uppercase focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="h-7 min-w-0 flex-1 rounded-md bg-surface-2 px-2 font-mono text-xs uppercase focus:outline-none focus-visible:border-accent focus-visible:ring-1 focus-visible:ring-accent"
         />
         <button
           type="submit"
-          className="grid size-7 place-items-center rounded-md text-accent hover:bg-accent/10"
+          className="grid size-7 place-items-center rounded-md text-accent glass-ghost"
           aria-label="Add"
         >
           <Plus className="size-4" />
@@ -257,7 +257,7 @@ export function MoversWidget({
   const snaps = useSnapshots(activeSymbols);
   return (
     <div className="flex h-full flex-col">
-      <div role="tablist" aria-label="Movers" className="flex gap-1 border-b px-2 py-1.5">
+      <div role="tablist" aria-label="Movers" className="flex gap-1 px-2 py-1.5">
         {MOVER_TABS.map((t) => (
           <button
             key={t.id}
@@ -267,7 +267,7 @@ export function MoversWidget({
             onClick={() => onSettings({ tab: t.id })}
             className={cn(
               "rounded-md px-2 py-0.5 text-xs font-medium",
-              settings.tab === t.id ? "bg-accent/12 text-accent" : "text-muted hover:text-text",
+              settings.tab === t.id ? "glass-tint" : "text-muted hover:text-text",
             )}
           >
             {t.label}
@@ -281,7 +281,7 @@ export function MoversWidget({
       ) : rows.length === 0 ? (
         <WidgetMessage>Nothing yet today.</WidgetMessage>
       ) : (
-        <ul className="min-h-0 flex-1 divide-y overflow-y-auto">
+        <ul className="min-h-0 flex-1 overflow-y-auto">
           {rows.map((r) => {
             const snap = snaps.data?.[r.symbol];
             return (
@@ -301,7 +301,7 @@ export function MoversWidget({
         </ul>
       )}
       {q.data?.source === "sample" && (
-        <p className="border-t px-3 py-1 text-[0.7rem] text-muted">Sample data</p>
+        <p className="px-3 py-1 text-[0.7rem] text-muted">Sample data</p>
       )}
     </div>
   );
@@ -447,7 +447,7 @@ export function PulseWidget({ settings }: { settings: { symbols: string[] } }) {
   const sparks = useSparklines(settings.symbols);
   return (
     <div className="h-full overflow-y-auto">
-      <ul className="divide-y">
+      <ul>
         {settings.symbols.map((s) => {
           const snap = snaps.data?.[s];
           return (
@@ -507,7 +507,7 @@ export function NewsWidget({
     return <WidgetMessage>No headlines (sample data has no news).</WidgetMessage>;
   }
   return (
-    <ul className="h-full divide-y overflow-y-auto">
+    <ul className="h-full overflow-y-auto">
       {q.data.map((n) => (
         <li key={n.id} className="px-3 py-2">
           <a

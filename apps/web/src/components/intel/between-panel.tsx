@@ -41,7 +41,7 @@ export function BetweenPanel({
   });
 
   return (
-    <section aria-label="Selected range summary" className="rounded-xl border bg-surface p-4">
+    <section aria-label="Selected range summary" className="rounded-xl glass-panel p-4">
       <h2 className="mb-3 text-sm font-semibold">
         Between <span className="font-normal text-muted">({label})</span>
       </h2>

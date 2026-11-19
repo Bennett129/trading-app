@@ -16,8 +16,8 @@ export function AlertsView() {
 
   return (
     <div className="space-y-4">
-      <section aria-labelledby="new-alert-h" className="rounded-xl border bg-surface">
-        <h2 id="new-alert-h" className="border-b px-4 py-3 text-sm font-semibold">
+      <section aria-labelledby="new-alert-h" className="rounded-xl glass-panel">
+        <h2 id="new-alert-h" className="px-4 py-3 text-sm font-semibold">
           New alert
         </h2>
         <NewAlertForm />
@@ -27,8 +27,8 @@ export function AlertsView() {
         </p>
       </section>
 
-      <section aria-labelledby="active-h" className="rounded-xl border bg-surface">
-        <h2 id="active-h" className="border-b px-4 py-3 text-sm font-semibold">
+      <section aria-labelledby="active-h" className="rounded-xl glass-panel">
+        <h2 id="active-h" className="px-4 py-3 text-sm font-semibold">
           Active alerts {active.length > 0 && <span className="text-muted">({active.length})</span>}
         </h2>
         {alerts.isLoading ? (
@@ -38,16 +38,16 @@ export function AlertsView() {
         )}
       </section>
 
-      <section aria-labelledby="orders-h" className="rounded-xl border bg-surface">
-        <h2 id="orders-h" className="border-b px-4 py-3 text-sm font-semibold">
+      <section aria-labelledby="orders-h" className="rounded-xl glass-panel">
+        <h2 id="orders-h" className="px-4 py-3 text-sm font-semibold">
           Working stops and limits
         </h2>
         <OpenOrdersTable orders={triggered} />
       </section>
 
       {past.length > 0 && (
-        <section aria-labelledby="past-h" className="rounded-xl border bg-surface">
-          <h2 id="past-h" className="border-b px-4 py-3 text-sm font-semibold">
+        <section aria-labelledby="past-h" className="rounded-xl glass-panel">
+          <h2 id="past-h" className="px-4 py-3 text-sm font-semibold">
             Fired, paused and expired
           </h2>
           <AlertsList alerts={past} />

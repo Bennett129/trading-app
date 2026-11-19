@@ -39,7 +39,7 @@ export function AccountSettings({ email, account }: { email: string; account: Pa
   };
 
   return (
-    <section className="mb-6 rounded-xl border bg-surface p-(--pad)" aria-labelledby="account-h">
+    <section className="mb-6 rounded-xl glass-panel p-(--pad)" aria-labelledby="account-h">
       <h2 id="account-h" className="text-base font-semibold">
         Account
       </h2>
@@ -66,12 +66,12 @@ export function AccountSettings({ email, account }: { email: string; account: Pa
         <button
           type="button"
           onClick={() => setResetting(true)}
-          className="mt-5 inline-flex h-9 items-center gap-2 rounded-lg border px-3 text-sm font-medium hover:bg-surface-2"
+          className="mt-5 inline-flex h-9 items-center gap-2 rounded-lg glass px-3 text-sm font-medium"
         >
           <RotateCcw className="size-4" aria-hidden /> Reset paper account…
         </button>
       ) : (
-        <div className="mt-5 rounded-lg border bg-surface-2/50 p-4">
+        <div className="mt-5 rounded-lg glass-track p-4">
           <p className="text-sm font-medium">Start over with a new balance</p>
           <p className="mt-1 mb-4 text-xs text-muted">
             Your current account is archived, not deleted: past trades and performance stay visible
@@ -88,7 +88,7 @@ export function AccountSettings({ email, account }: { email: string; account: Pa
               type="button"
               onClick={reset}
               disabled={busy || choice.value == null}
-              className="inline-flex h-9 items-center gap-2 rounded-lg bg-down px-3 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-60"
+              className="inline-flex h-9 items-center gap-2 rounded-lg glass-tint tint-down px-3 text-sm font-semibold disabled:opacity-60"
             >
               {busy && <Loader2 className="size-4 animate-spin" aria-hidden />}
               {choice.value == null
@@ -98,7 +98,7 @@ export function AccountSettings({ email, account }: { email: string; account: Pa
             <button
               type="button"
               onClick={() => setResetting(false)}
-              className="h-9 rounded-lg px-3 text-sm text-muted hover:bg-surface-2 hover:text-text"
+              className="h-9 rounded-lg px-3 text-sm text-muted glass-ghost hover:text-text"
             >
               Cancel
             </button>
