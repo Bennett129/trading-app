@@ -356,7 +356,7 @@ The Alpaca implementation comes first. The provider is chosen per request (share
 | 6 ✅ | market-intel integration: data layers, side panels, auto S/R |
 | 7 ✅ | Dashboard + widgets |
 | 8 ✅ | Calendar (three views) |
-| 9 | Screener |
+| 9 ✅ | Screener |
 | 10 | Bar replay, bring-your-own-key, web push, polish |
 
 market-intel is built in parallel in its own repo (see `../market-intel/PLAN.md`).

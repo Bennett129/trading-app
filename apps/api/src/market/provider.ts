@@ -20,6 +20,8 @@ export interface MarketDataProvider {
   assets(): Promise<Asset[]>;
   /** Bars with `start <= t < end`, oldest first. */
   bars(symbol: string, timeframe: Timeframe, start: Date, end: Date): Promise<Bar[]>;
+  /** Daily bars for many symbols at once (screener). Unknown symbols are missing. */
+  dailyBars(symbols: string[], start: Date, end: Date): Promise<Record<string, Bar[]>>;
   /** Latest price data; unknown symbols are simply missing from the result. */
   snapshots(symbols: string[]): Promise<Record<string, Snapshot>>;
   marketStatus(now?: Date): Promise<MarketStatus>;

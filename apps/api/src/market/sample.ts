@@ -267,6 +267,15 @@ export class SampleProvider implements MarketDataProvider {
     return out;
   }
 
+  async dailyBars(symbols: string[], start: Date, end: Date): Promise<Record<string, Bar[]>> {
+    const out: Record<string, Bar[]> = {};
+    for (const s of symbols) {
+      const bars = await this.bars(s, "1Day", start, end);
+      if (bars.length) out[s] = bars;
+    }
+    return out;
+  }
+
   async movers(top: number): Promise<Omit<Movers, "source">> {
     const snaps = Object.values(await this.snapshots(UNIVERSE.map(([s]) => s)));
     const ranked = snaps

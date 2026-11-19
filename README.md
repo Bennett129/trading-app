@@ -94,5 +94,11 @@ database), e.g. `TEST_DATABASE_URL=postgres://trading:trading@localhost:5432/tra
   a mixed view whose bars and day strip highlight each other and can be brushed to total a
   range. A day drawer shows start/end equity, an intraday curve, fills, events, cash, alerts and
   notes (add or delete). P&L spans account resets.
+- **Phase 9:** screener over ~100 large caps plus your watchlists and holdings. Technicals
+  (price, day/3M return, RSI, vs 200-day, distance from the 52-week high, volume) come from
+  Alpaca daily bars; company data (sector, market cap, P/E, margin, analyst upside, insider
+  buying, next earnings) is fetched slowly in the background from market-intel so SEC isn't
+  flooded. Free-text filters (`rsi<35 pe<20 tech insider>100k`), presets, sortable results with
+  sparklines, bulk add to a watchlist, and saved screens with a daily new-matches alert.
 
 > Simulated trading for education. Market data © its providers; not investment advice.

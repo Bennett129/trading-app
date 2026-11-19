@@ -19,8 +19,10 @@ import { calendarRoutes } from "./routes/calendar.js";
 import { dashboardRoutes } from "./routes/dashboard.js";
 import { marketRoutes } from "./routes/market.js";
 import { meRoutes } from "./routes/me.js";
+import { screenerRoutes } from "./routes/screener.js";
 import { stockRoutes } from "./routes/stocks.js";
 import { tradingRoutes } from "./routes/trading.js";
+import { ScreenerService } from "./screener/service.js";
 
 const VERSION = "0.0.0";
 
@@ -150,8 +152,13 @@ export async function buildApp(config: Config, deps: AppDeps = {}): Promise<Fast
       requireUser: requireUser(auth),
       clock: deps.clock,
     });
+    const screener = new ScreenerService(deps.db, market, intel, deps.clock, app.log);
+    app.decorate("screener", screener);
+    await app.register(screenerRoutes, { db: deps.db, screener, requireUser: requireUser(auth) });
     if (deps.runEngine) {
       engine.start();
+      screener.start();
+      app.addHook("onClose", async () => screener.stop());
       const stopAlerts = scheduleAlerts(alerts, app.log);
       app.addHook("onClose", async () => stopAlerts());
       app.addHook("onClose", async () => engine.stop());
@@ -177,5 +184,6 @@ declare module "fastify" {
     /** Present when a database is configured. */
     engine?: TradingEngine;
     alerts?: AlertService;
+    screener?: ScreenerService;
   }
 }

@@ -413,3 +413,21 @@ export const notes = pgTable(
   },
   (t) => [index("notes_user_date_idx").on(t.userId, t.date)],
 );
+
+export const savedScreens = pgTable(
+  "saved_screens",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    filters: jsonb("filters").notNull(),
+    alert: boolean("alert").notNull().default(false),
+    /** Symbols matched at the last daily run, to notify only about new ones. */
+    lastMatches: jsonb("last_matches").$type<string[]>(),
+    lastRunAt: timestamp("last_run_at", { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("saved_screens_user_idx").on(t.userId)],
+);

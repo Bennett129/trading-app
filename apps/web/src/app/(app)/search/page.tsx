@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { ComingSoon, PageHeader } from "@/components/page-header";
+import { PageHeader } from "@/components/page-header";
+import { ScreenerView } from "./screener-view";
 
 export const metadata: Metadata = { title: "Screener" };
 
@@ -8,17 +9,9 @@ export default function ScreenerPage() {
     <>
       <PageHeader
         title="Screener"
-        description="Find stocks by fundamentals, technicals and insider activity."
+        description="Find stocks by technicals, fundamentals, analysts and insider activity."
       />
-      <ComingSoon
-        phase="Phase 9: Screener"
-        items={[
-          "Filter builder: sector, market cap, P/E, RSI, insider buying…",
-          "Presets: insider cluster buys, estimate upgrades, oversold quality",
-          "Saved screens with alerts on new matches",
-          "Bulk add results to a watchlist",
-        ]}
-      />
+      <ScreenerView />
     </>
   );
 }

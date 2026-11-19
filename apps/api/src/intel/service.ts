@@ -280,9 +280,10 @@ export class IntelService {
     };
   }
 
-  async insiders(symbol: string, days = 365): Promise<StockInsiders> {
+  /** `filings` caps how many Form 4 documents market-intel reads (each is one SEC request the first time). */
+  async insiders(symbol: string, days = 365, filings = 120): Promise<StockInsiders> {
     const raw = await this.c().get<RawInsiders>(
-      `/v1/tickers/${enc(symbol)}/insiders?limit=200&days=${days}`,
+      `/v1/tickers/${enc(symbol)}/insiders?limit=${filings}&days=${days}`,
       HOUR,
     );
     return {
@@ -375,7 +376,7 @@ export class IntelService {
     );
     const [ev, ins, an] = await Promise.allSettled([
       c.get<RawEvents>(`/v1/tickers/${enc(symbol)}/events?start=${ymd(from)}&end=${ymd(to)}`, HOUR),
-      opts.corporateOnly ? Promise.resolve(null) : this.insiders(symbol, days),
+      opts.corporateOnly ? Promise.resolve(null) : this.insiders(symbol, days, 60),
       opts.corporateOnly ? Promise.resolve(null) : this.analysts(symbol),
     ]);
     const warnings: string[] = [];

@@ -158,6 +158,48 @@ export class AlpacaProvider implements MarketDataProvider {
     return out;
   }
 
+  async dailyBars(symbols: string[], start: Date, end: Date): Promise<Record<string, Bar[]>> {
+    const out: Record<string, Bar[]> = {};
+    // Chunks keep URLs short; pages continue until Alpaca stops returning a token.
+    for (let i = 0; i < symbols.length; i += 50) {
+      const chunk = symbols.slice(i, i + 50);
+      let pageToken: string | undefined;
+      for (let page = 0; page < 20; page++) {
+        const res = await this.get<{
+          bars: Record<string, AlpacaBar[]> | null;
+          next_page_token: string | null;
+        }>(DATA_URL, "/v2/stocks/bars", {
+          symbols: chunk.join(","),
+          timeframe: "1Day",
+          start: start.toISOString(),
+          end: end.toISOString(),
+          limit: "10000",
+          adjustment: "split",
+          feed: this.feed,
+          sort: "asc",
+          ...(pageToken ? { page_token: pageToken } : {}),
+        });
+        for (const [sym, rows] of Object.entries(res.bars ?? {})) {
+          const list = out[sym] ?? [];
+          for (const b of rows) {
+            list.push({
+              t: Math.floor(Date.parse(b.t) / 1000),
+              o: b.o,
+              h: b.h,
+              l: b.l,
+              c: b.c,
+              v: b.v,
+            });
+          }
+          out[sym] = list;
+        }
+        if (!res.next_page_token) break;
+        pageToken = res.next_page_token;
+      }
+    }
+    return out;
+  }
+
   async movers(top: number): Promise<Omit<Movers, "source">> {
     type Row = { symbol: string; price: number; change: number; percent_change: number };
     const [m, a] = await Promise.all([

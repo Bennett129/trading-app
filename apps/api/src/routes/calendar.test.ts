@@ -2,7 +2,7 @@
  * Calendar: daily P&L from equity snapshots, notes, and the day drawer. Real Postgres, sample
  * prices, fixed clock. Runs only when TEST_DATABASE_URL is set.
  */
-import { calendarDayDetailSchema, calendarSchema, nyTime } from "@trading/shared";
+import { addDays, calendarDayDetailSchema, calendarSchema, nyParts, nyTime } from "@trading/shared";
 import { eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -16,8 +16,10 @@ import { MarketService } from "../market/service.js";
 import { freshTestDb, TEST_DATABASE_URL } from "../test-db.js";
 import { buildDays } from "./calendar.js";
 
-const NOW = nyTime("2026-11-18", 12);
-const clock = () => NOW;
+// The HTTP test uses real time: onboarding stamps the account with the database clock.
+const clock = () => new Date();
+const TODAY = nyParts(new Date()).date;
+const MONTH_START = `${TODAY.slice(0, 7)}-01`;
 
 describe.skipIf(!TEST_DATABASE_URL)("calendar (Postgres)", () => {
   let database: ReturnType<typeof createDb>;
@@ -130,24 +132,24 @@ describe.skipIf(!TEST_DATABASE_URL)("calendar (Postgres)", () => {
       method: "POST",
       url: "/api/me/notes",
       headers: { cookie },
-      payload: { date: "2026-11-17", symbol: "aapl", body: "Waiting for a pullback" },
+      payload: { date: TODAY, symbol: "aapl", body: "Waiting for a pullback" },
     });
     expect(note.statusCode).toBe(201);
-    expect(note.json()).toMatchObject({ symbol: "AAPL", date: "2026-11-17" });
+    expect(note.json()).toMatchObject({ symbol: "AAPL", date: TODAY });
 
     const res = await app.inject({
-      url: "/api/me/calendar?from=2026-11-01&to=2026-11-30",
+      url: `/api/me/calendar?from=${MONTH_START}&to=${addDays(TODAY, 1)}`,
       headers: { cookie },
     });
     expect(res.statusCode).toBe(200);
     const cal = calendarSchema.parse(res.json());
     expect(cal.notes).toHaveLength(1);
-    expect(cal.days.at(-1)).toMatchObject({ date: "2026-11-18", live: true });
+    expect(cal.days.at(-1)).toMatchObject({ date: TODAY, live: true });
     expect(cal.cash.some((c) => c.kind === "deposit")).toBe(true);
     expect(cal.warnings.join()).toMatch(/market-intel/);
 
     const detail = calendarDayDetailSchema.parse(
-      (await app.inject({ url: "/api/me/calendar/day/2026-11-18", headers: { cookie } })).json(),
+      (await app.inject({ url: `/api/me/calendar/day/${TODAY}`, headers: { cookie } })).json(),
     );
     expect(detail.points.length).toBeGreaterThanOrEqual(1);
 
