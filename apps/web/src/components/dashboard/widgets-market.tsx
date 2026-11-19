@@ -142,7 +142,7 @@ export function WatchlistWidget({
               <button
                 type="button"
                 onClick={() => setConfirming(true)}
-                className="grid size-7 place-items-center rounded-md  hover:text-down"
+                className="grid size-7 place-items-center rounded-md glass-ghost text-muted hover:text-down"
                 aria-label={`Delete watchlist ${list.name}`}
               >
                 <Trash2 className="size-3.5" />

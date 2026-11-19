@@ -282,7 +282,7 @@ function WidgetFrame({
   const d = WIDGETS[widget.type];
   const settings = widgetSettings(widget);
   const { Component } = d;
-  const icon = "grid size-6 place-items-center rounded  hover:text-text";
+  const icon = "grid size-6 place-items-center rounded glass-ghost text-muted hover:text-text";
   return (
     <section
       aria-label={d.title}
@@ -370,7 +370,7 @@ function SettingsPopover({
       <Popover.Trigger asChild>
         <button
           type="button"
-          className="grid size-6 place-items-center rounded  hover:text-text"
+          className="grid size-6 place-items-center rounded glass-ghost text-muted hover:text-text"
           aria-label={`${title} settings`}
         >
           <Settings2 className="size-3.5" />

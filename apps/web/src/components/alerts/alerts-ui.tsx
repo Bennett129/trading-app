@@ -84,7 +84,7 @@ export function AlertsList({
                 <button
                   type="button"
                   onClick={() => run(update.mutateAsync({ id: a.id, status: "disabled" }))}
-                  className="grid size-8 place-items-center rounded-md  hover:text-text"
+                  className="grid size-8 place-items-center rounded-md glass-ghost text-muted hover:text-text"
                   aria-label={`Pause alert: ${describe(a)}`}
                 >
                   <Pause className="size-4" />
@@ -93,7 +93,7 @@ export function AlertsList({
                 <button
                   type="button"
                   onClick={() => run(update.mutateAsync({ id: a.id, status: "active" }))}
-                  className="grid size-8 place-items-center rounded-md  hover:text-text"
+                  className="grid size-8 place-items-center rounded-md glass-ghost text-muted hover:text-text"
                   aria-label={`Re-arm alert: ${describe(a)}`}
                 >
                   <Play className="size-4" />
@@ -116,7 +116,7 @@ export function AlertsList({
               <button
                 type="button"
                 onClick={() => run(remove.mutateAsync(a.id))}
-                className="grid size-8 place-items-center rounded-md  hover:text-down"
+                className="grid size-8 place-items-center rounded-md glass-ghost text-muted hover:text-down"
                 aria-label={`Delete alert: ${describe(a)}`}
               >
                 <Trash2 className="size-4" />
