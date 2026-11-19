@@ -13,14 +13,10 @@ export const PUSH_SERVICE_HOSTS = [
 ] as const;
 
 export function isPushServiceUrl(raw: string): boolean {
-  let url: URL;
-  try {
-    url = new URL(raw);
-  } catch {
-    return false;
-  }
-  if (url.protocol !== "https:") return false;
-  const host = url.hostname.toLowerCase();
+  // Parsed by hand: this package has no DOM/Node typings, so no global URL.
+  const m = /^https:\/\/([a-z0-9.-]+)(?::\d+)?(?:[/?#]|$)/i.exec(raw.trim());
+  if (!m?.[1] || /\s/.test(raw)) return false;
+  const host = m[1].toLowerCase();
   return PUSH_SERVICE_HOSTS.some((h) => host === h || host.endsWith(`.${h}`));
 }
 
