@@ -23,6 +23,10 @@ export async function tradingRoutes(
     if (err instanceof NotFoundError) {
       return reply.code(404).send({ error: "not_found", message: err.message });
     }
+    if (err instanceof z.ZodError) {
+      // Malformed ids or query strings are the caller's mistake, not a server error.
+      return reply.code(400).send({ error: "invalid_request", message: err.issues[0]?.message });
+    }
     if (err instanceof ProviderError) {
       req.log.warn({ err }, "market data unavailable for trading");
       return reply.code(503).send({ error: "market_data_unavailable" });

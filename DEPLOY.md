@@ -24,9 +24,17 @@ accounts for you.
 
 ## 1. Database (Neon)
 
-1. Create a project (region close to the API, e.g. EU West / US East).
-2. Copy the **pooled** connection string (`…-pooler…/neondb?sslmode=require`). That's `DATABASE_URL`.
-3. Nothing else: the API applies migrations itself on every start.
+Already set up: Neon project `orange-pond-49532720`, branch `production`, linked from this repo
+(`neon.ts` declares Postgres only; `.neon` and `.env.neon` are local and git-ignored). All
+migrations are applied.
+
+- `.env.neon` holds `DATABASE_URL` (pooled, `-pooler` host) and `DATABASE_URL_UNPOOLED` (direct).
+  Refresh it with `neon env pull --file .env.neon`. Don't pull into `.env`: that would point
+  local dev and tests at production.
+- The API uses the **pooled** URL for app traffic (prepared statements are switched off
+  automatically for `-pooler` hosts) and the **direct** URL for migrations.
+- To run the API locally against Neon: `node --env-file=../../.env --env-file=.env.neon …`
+  (later files win), as in step 5 of the Neon setup.
 
 ## 2. market-intel (Railway, optional)
 
@@ -49,7 +57,8 @@ accounts for you.
    | Variable | Value |
    |---|---|
    | `NODE_ENV` | `production` |
-   | `DATABASE_URL` | Neon pooled connection string |
+   | `DATABASE_URL` | Neon pooled connection string (`DATABASE_URL` in `.env.neon`) |
+   | `DATABASE_URL_UNPOOLED` | Neon direct connection string, used for migrations |
    | `BETTER_AUTH_SECRET` | new secret |
    | `WEB_ORIGIN` | `https://…` address of the web app (must be https) |
    | `RESEND_API_KEY` | a Resend key with sending access to your domain |

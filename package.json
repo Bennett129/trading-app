@@ -17,5 +17,9 @@
     "@biomejs/biome": "2.6.8",
     "turbo": "2.11.10",
     "typescript": "5.9.3"
+  },
+  "dependencies": {
+    "@neon/config": "1.14.3",
+    "@neon/env": "2.1.6"
   }
 }

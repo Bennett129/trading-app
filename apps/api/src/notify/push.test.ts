@@ -177,6 +177,18 @@ describe.skipIf(!TEST_DATABASE_URL)("web push (Postgres)", () => {
     expect(await database.db.select().from(pushSubscriptions)).toHaveLength(0);
   });
 
+  // Not push-specific: this suite has a signed-in app handy for route-validation checks.
+  it("answers malformed order ids with 400, not a server error", async () => {
+    const cookie = await signIn("bad-id@example.test");
+    const res = await app.inject({
+      method: "DELETE",
+      url: "/api/me/orders/not-a-uuid",
+      headers: { cookie },
+    });
+    expect(res.statusCode).toBe(400);
+    expect(res.json().error).toBe("invalid_request");
+  });
+
   it("never lets one user remove another user's device", async () => {
     const a = await signIn("push-a@example.test");
     const b = await signIn("push-b@example.test");

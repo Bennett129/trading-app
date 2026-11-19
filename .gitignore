@@ -7,3 +7,5 @@ dist/
 *.tsbuildinfo
 next-env.d.ts
 coverage/
+.env.neon
+.neon

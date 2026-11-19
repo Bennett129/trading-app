@@ -68,3 +68,16 @@ describe("magic link email", () => {
     expect(mail.text).toContain('token=a&b="c"');
   });
 });
+
+describe("database URLs", () => {
+  it("recognises Neon pooled endpoints", async () => {
+    const { isPooledUrl } = await import("./db/client.js");
+    expect(
+      isPooledUrl("postgres://u:p@ep-cool-name-123-pooler.eu-central-1.aws.neon.tech/db"),
+    ).toBe(true);
+    expect(isPooledUrl("postgres://u:p@ep-cool-name-123.eu-central-1.aws.neon.tech/db")).toBe(
+      false,
+    );
+    expect(isPooledUrl("postgres://trading:trading@localhost:5432/trading")).toBe(false);
+  });
+});

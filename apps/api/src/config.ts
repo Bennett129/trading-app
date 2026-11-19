@@ -12,7 +12,10 @@ const envSchema = z.object({
   WEB_ORIGIN: z.string().url().default("http://localhost:3000"),
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace"]).default("info"),
 
+  /** App traffic. On Neon, the pooled (-pooler) connection string. */
   DATABASE_URL: z.string().optional(),
+  /** Direct (unpooled) connection for migrations; falls back to DATABASE_URL. */
+  DATABASE_URL_UNPOOLED: z.string().optional(),
   /** Signs session cookies. Required whenever DATABASE_URL is set (auth is enabled). */
   BETTER_AUTH_SECRET: z.string().min(32, "must be at least 32 characters").optional(),
   /** Without a key, magic links are printed to the API log (development only). */
