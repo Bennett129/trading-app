@@ -1,10 +1,12 @@
 import {
   type Bar,
+  isTradingDay,
   nyParts,
   type ScreenFilters,
   type ScreenResult,
   type ScreenRow,
   screenFiltersSchema,
+  sessionHours,
 } from "@trading/shared";
 import { and, eq } from "drizzle-orm";
 import type { FastifyBaseLogger } from "fastify";
@@ -354,14 +356,16 @@ export class ScreenerService {
 
   private lastAlertCheck = 0;
 
-  /** After 16:30 ET on weekdays, re-run alerting screens once and notify about new matches. */
+  /** 30 minutes after the close on trading days, re-run alerting screens and notify about new matches. */
   async runAlerts(force = false): Promise<number> {
     const now = this.clock();
     if (!force && Date.now() - this.lastAlertCheck < 10 * MIN) return 0;
     this.lastAlertCheck = Date.now();
     const p = nyParts(now);
-    const after = p.hour > 16 || (p.hour === 16 && p.minute >= 30);
-    if (!force && (!after || p.weekday === 0 || p.weekday === 6)) return 0;
+    const hours = isTradingDay(p.date) ? sessionHours(p.date) : null;
+    const after =
+      hours !== null && p.hour * 60 + p.minute >= hours.close.hour * 60 + hours.close.minute + 30;
+    if (!force && !after) return 0;
 
     const screens = await this.db.select().from(savedScreens).where(eq(savedScreens.alert, true));
     let sent = 0;

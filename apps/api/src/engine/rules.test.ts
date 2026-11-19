@@ -132,6 +132,21 @@ describe("day order expiry", () => {
       "2026-11-23T21:00:00.000Z",
     );
   });
+
+  it("skips holidays and uses the 13:00 close on early-close days", () => {
+    // Wednesday after the close → Thursday is Thanksgiving → Friday's 13:00 early close.
+    expect(dayOrderExpiry(new Date("2026-11-25T22:00:00Z")).toISOString()).toBe(
+      "2026-11-27T18:00:00.000Z",
+    );
+    // Placed on Thanksgiving itself → the same Friday early close.
+    expect(dayOrderExpiry(new Date("2026-11-26T15:00:00Z")).toISOString()).toBe(
+      "2026-11-27T18:00:00.000Z",
+    );
+    // Placed on Good Friday → Monday's close.
+    expect(dayOrderExpiry(new Date("2026-04-03T15:00:00Z")).toISOString()).toBe(
+      "2026-04-06T20:00:00.000Z",
+    );
+  });
 });
 
 describe("stops", () => {

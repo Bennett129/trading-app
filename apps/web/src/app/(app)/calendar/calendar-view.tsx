@@ -1,6 +1,14 @@
 "use client";
 
-import { addDays, type Calendar, type CalendarDay, nyParts, nyTime } from "@trading/shared";
+import {
+  addDays,
+  type Calendar,
+  type CalendarDay,
+  earlyClose,
+  marketHoliday,
+  nyParts,
+  nyTime,
+} from "@trading/shared";
 import {
   ArrowLeftRight,
   BellRing,
@@ -369,6 +377,8 @@ function MonthGrid({
           const info = byDate.get(d);
           const day = info?.day;
           const future = d > today;
+          const holiday = marketHoliday(d);
+          const early = holiday ? null : earlyClose(d);
           return (
             <button
               key={d}
@@ -382,7 +392,7 @@ function MonthGrid({
                 future && "text-muted",
                 hover === d && "shadow-[inset_0_0_0_2px_var(--accent)]",
               )}
-              aria-label={`${dayLabel.format(utc(d))}${day ? `, ${formatSignedUsd(day.pnl)}` : ""}`}
+              aria-label={`${dayLabel.format(utc(d))}${holiday ? `, market closed (${holiday})` : ""}${early ? ", early close 13:00" : ""}${day ? `, ${formatSignedUsd(day.pnl)}` : ""}`}
             >
               <span
                 className={cn(
@@ -396,6 +406,16 @@ function MonthGrid({
               {day && (
                 <span className={cn("num text-xs font-semibold sm:text-sm", trendClass(day.pnl))}>
                   {compactUsd(day.pnl)}
+                </span>
+              )}
+              {holiday && (
+                <span className="truncate text-[0.65rem] text-muted" title={holiday}>
+                  Closed · {holiday}
+                </span>
+              )}
+              {early && (
+                <span className="truncate text-[0.65rem] text-muted" title={early}>
+                  Closes 13:00
                 </span>
               )}
               <span className="mt-auto hidden sm:block">

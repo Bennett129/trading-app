@@ -4,6 +4,7 @@ import {
   type Bar,
   type EquityRange,
   type Fill,
+  isTradingDay,
   normalizeSymbol,
   nyParts,
   nyTime,
@@ -44,6 +45,7 @@ import {
   marketFillPrice,
   nextWatermark,
   qtyForNotional,
+  sessionCloseAt,
   stopFillFromBar,
   stopTouchedByBar,
   stopTriggered,
@@ -1246,7 +1248,8 @@ export class TradingEngine {
   /** Every 5 minutes while the market is open, plus one closing point per trading day. */
   private async recordEquityIfDue(now: Date, session: string) {
     const parts = nyParts(now);
-    const afterClose = parts.hour >= 16 && parts.weekday >= 1 && parts.weekday <= 5;
+    const close = isTradingDay(parts.date) ? sessionCloseAt(parts.date) : null;
+    const afterClose = close !== null && now.getTime() >= close.getTime();
     if (session === "open" && now.getTime() - this.lastIntradaySnapshot >= INTRADAY_SNAPSHOT_MS) {
       this.lastIntradaySnapshot = now.getTime();
       await this.recordEquity(now, "intraday");
@@ -1255,9 +1258,7 @@ export class TradingEngine {
       const [existing] = await this.db
         .select({ id: equitySnapshots.id })
         .from(equitySnapshots)
-        .where(
-          and(eq(equitySnapshots.kind, "close"), gte(equitySnapshots.at, nyTime(parts.date, 16))),
-        )
+        .where(and(eq(equitySnapshots.kind, "close"), gte(equitySnapshots.at, close ?? now)))
         .limit(1);
       if (!existing) await this.recordEquity(now, "close");
     }

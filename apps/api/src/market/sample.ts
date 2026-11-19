@@ -4,7 +4,7 @@ import {
   approximateUsSession,
   type Bar,
   HISTORY_START,
-  isWeekend,
+  isTradingDay,
   type MarketStatus,
   type Movers,
   type NewsItem,
@@ -21,7 +21,7 @@ import type { CorporateAction, MarketDataProvider } from "./provider.js";
  * Every response is labelled `source: "sample"` and the UI says so; nothing here is real data.
  *
  * Model: each symbol gets a seeded random walk of 5-minute bars over regular sessions
- * (weekdays 09:30–16:00 ET, holidays ignored). Daily and weekly bars are aggregated from those,
+ * (NYSE trading days 09:30–16:00 ET; holidays are skipped, early closes are not shortened). Daily and weekly bars are aggregated from those,
  * so all ranges agree with each other.
  */
 
@@ -100,7 +100,7 @@ class SymbolSeries {
     const drift = 0.0004;
     let price = 20 + (seed % 380);
     for (let d = HISTORY_START; d <= until; d = addDays(d, 1)) {
-      if (isWeekend(d)) continue;
+      if (!isTradingDay(d)) continue;
       const open = price * (1 + normal(rand) * vol * 0.2);
       const close = open * Math.exp(drift - (vol * vol) / 2 + normal(rand) * vol);
       this.days.push({ date: d, open, close });

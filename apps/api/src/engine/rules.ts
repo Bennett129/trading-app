@@ -3,13 +3,14 @@
  * trading and (later) bar replay. See PLAN.md §4.2 for the rules in plain words.
  */
 import {
-  addDays,
   type Bar,
-  isWeekend,
+  isTradingDay,
+  nextTradingDay,
   nyParts,
   nyTime,
   type OrderSide,
   type Snapshot,
+  sessionHours,
 } from "@trading/shared";
 import {
   add,
@@ -114,17 +115,22 @@ export function applySell(pos: PositionState, qty: Dec, price: Dec): PositionSta
 }
 
 /**
- * When a day order expires: the close (16:00 ET) of the current session, or of the next weekday
- * session if placed after the close. Exchange holidays are not modelled yet.
+ * When a day order expires: the close of the current session (16:00 ET, 13:00 on early-close
+ * days), or of the next trading day when placed after the close, on a weekend or on a holiday.
  */
 export function dayOrderExpiry(now: Date): Date {
-  let date = nyParts(now).date;
-  const close = nyTime(date, 16);
-  if (isWeekend(date) || now.getTime() >= close.getTime()) {
-    do date = addDays(date, 1);
-    while (isWeekend(date));
+  const today = nyParts(now).date;
+  if (isTradingDay(today)) {
+    const close = sessionCloseAt(today);
+    if (now.getTime() < close.getTime()) return close;
   }
-  return nyTime(date, 16);
+  return sessionCloseAt(nextTradingDay(today));
+}
+
+/** The regular-session close of a trading day as a UTC instant. */
+export function sessionCloseAt(date: string): Date {
+  const h = sessionHours(date);
+  return h ? nyTime(date, h.close.hour, h.close.minute) : nyTime(date, 16);
 }
 
 /** Cash held for an open buy: limit × qty, or the estimate plus a 2% buffer for market orders. */

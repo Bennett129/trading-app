@@ -3,6 +3,7 @@ export * from "./alerts";
 export * from "./bars";
 export * from "./calendar";
 export * from "./dashboard";
+export * from "./holidays";
 export * from "./intel";
 export * from "./market";
 export * from "./orders";

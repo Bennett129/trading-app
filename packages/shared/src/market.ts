@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { sessionHours } from "./holidays";
+import { nyParts } from "./time";
 
 export const MARKET_SESSIONS = ["pre", "open", "post", "closed"] as const;
 
@@ -23,23 +25,17 @@ export const healthSchema = z.object({
 export type Health = z.infer<typeof healthSchema>;
 
 /**
- * Fallback US equity session calculator (America/New_York, regular hours only, no holiday
- * calendar). Used until the Alpaca clock is wired in (phase 2).
+ * Fallback US equity session calculator (America/New_York, NYSE holidays and 13:00 early closes
+ * included). Used when no live market clock is available.
  */
 export function approximateUsSession(now: Date = new Date()): MarketSession {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone: "America/New_York",
-    weekday: "short",
-    hour: "numeric",
-    minute: "numeric",
-    hourCycle: "h23",
-  }).formatToParts(now);
-  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? "";
-  const weekday = get("weekday");
-  if (weekday === "Sat" || weekday === "Sun") return "closed";
-  const minutes = Number(get("hour")) * 60 + Number(get("minute"));
-  if (minutes >= 4 * 60 && minutes < 9 * 60 + 30) return "pre";
-  if (minutes >= 9 * 60 + 30 && minutes < 16 * 60) return "open";
-  if (minutes >= 16 * 60 && minutes < 20 * 60) return "post";
+  const p = nyParts(now);
+  const hours = sessionHours(p.date);
+  if (!hours) return "closed";
+  const minutes = p.hour * 60 + p.minute;
+  const at = (t: { hour: number; minute: number }) => t.hour * 60 + t.minute;
+  if (minutes >= 4 * 60 && minutes < at(hours.open)) return "pre";
+  if (minutes >= at(hours.open) && minutes < at(hours.close)) return "open";
+  if (minutes >= at(hours.close) && minutes < at(hours.postEnd)) return "post";
   return "closed";
 }
