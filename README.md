@@ -100,5 +100,10 @@ database), e.g. `TEST_DATABASE_URL=postgres://trading:trading@localhost:5432/tra
   buying, next earnings) is fetched slowly in the background from market-intel so SEC isn't
   flooded. Free-text filters (`rsi<35 pe<20 tech insider>100k`), presets, sortable results with
   sparklines, bulk add to a watchlist, and saved screens with a daily new-matches alert.
+- **Phase 10:** bar replay (pick a past date; daily, hourly or 5-minute bars play forward at
+  1×/5×/20× and you trade a separate practice account filled by the live engine's bar rules; the
+  API never sends bars past the cursor) and bring-your-own Alpaca key (Settings → Market data;
+  checked with Alpaca, stored AES-256-GCM encrypted with `DATA_KEY_SECRET`, used for that user's
+  charts and quotes). Web push is not built yet.
 
 > Simulated trading for education. Market data © its providers; not investment advice.

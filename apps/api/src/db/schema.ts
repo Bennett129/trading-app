@@ -450,3 +450,18 @@ export const replaySessions = pgTable(
   },
   (t) => [index("replay_sessions_user_idx").on(t.userId, t.updatedAt)],
 );
+
+/** A user's own Alpaca data key, encrypted with DATA_KEY_SECRET. Never sent back to the browser. */
+export const userDataKeys = pgTable("user_data_keys", {
+  userId: text("user_id")
+    .primaryKey()
+    .references(() => users.id, { onDelete: "cascade" }),
+  /** AES-256-GCM of JSON {keyId, secretKey}: base64url(iv | tag | ciphertext). */
+  encrypted: text("encrypted").notNull(),
+  /** Last 4 characters of the key ID, to show which key is connected. */
+  hint: text("hint").notNull(),
+  feed: text("feed").notNull().default("iex"),
+  status: text("status").notNull().default("ok"),
+  checkedAt: timestamp("checked_at", { withTimezone: true }).notNull().defaultNow(),
+  createdAt: createdAt(),
+});

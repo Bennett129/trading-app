@@ -24,6 +24,11 @@ const envSchema = z.object({
   ALPACA_SECRET_KEY: z.string().optional(),
   /** "iex" is free; "sip" (all US exchanges) needs a paid Alpaca data plan. */
   ALPACA_FEED: z.enum(["iex", "sip"]).default("iex"),
+  /**
+   * Encrypts users' own Alpaca keys at rest (AES-256-GCM). Without it, "bring your own key" is
+   * switched off. Changing it makes stored keys unreadable (users re-enter them).
+   */
+  DATA_KEY_SECRET: z.string().min(32, "must be at least 32 characters").optional(),
   MARKET_INTEL_URL: z.string().url().optional(),
   MARKET_INTEL_API_KEY: z.string().optional(),
 });

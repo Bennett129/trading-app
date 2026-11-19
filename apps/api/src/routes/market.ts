@@ -10,6 +10,7 @@ import type { FastifyInstance, preHandlerHookHandler } from "fastify";
 import { z } from "zod";
 import { ProviderError } from "../market/provider.js";
 import type { MarketService } from "../market/service.js";
+import type { UserMarkets } from "../market/user-keys.js";
 
 const MAX_SNAPSHOT_SYMBOLS = 50;
 
@@ -19,8 +20,17 @@ const MAX_SNAPSHOT_SYMBOLS = 50;
  */
 export async function marketRoutes(
   app: FastifyInstance,
-  { market, requireUser }: { market: MarketService; requireUser?: preHandlerHookHandler },
+  {
+    market,
+    requireUser,
+    userMarkets,
+  }: { market: MarketService; requireUser?: preHandlerHookHandler; userMarkets?: UserMarkets },
 ) {
+  /** The user's own Alpaca key when they've connected one, otherwise the shared market. */
+  const marketFor = (req: unknown) => {
+    const user = (req as { user?: { id: string } }).user;
+    return userMarkets && user ? userMarkets.forUser(user.id) : Promise.resolve(market);
+  };
   app.setErrorHandler((err, req, reply) => {
     if (err instanceof ProviderError) {
       req.log.warn({ err }, "market data provider error");
@@ -62,7 +72,7 @@ export async function marketRoutes(
           reply.code(404).send({ error: "not_found" });
           return;
         }
-        return market.bars(symbol, query.data);
+        return (await marketFor(req)).bars(symbol, query.data);
       },
     );
 
@@ -78,7 +88,8 @@ export async function marketRoutes(
           reply.code(400).send({ error: "too_many_symbols", max: MAX_SNAPSHOT_SYMBOLS });
           return;
         }
-        return { source: market.source, snapshots: await market.snapshots(list) };
+        const mk = await marketFor(req);
+        return { source: mk.source, snapshots: await mk.snapshots(list) };
       },
     );
 
@@ -89,16 +100,16 @@ export async function marketRoutes(
         .filter((s) => SYMBOL_RE.test(s))
         .slice(0, max);
 
-    authed.get("/api/market/movers", () => market.movers());
+    authed.get("/api/market/movers", async (req) => (await marketFor(req)).movers());
 
     authed.get("/api/market/news", async (req) => {
       const q = req.query as { symbols?: string; limit?: string };
       const limit = Math.min(50, Math.max(1, Number(q.limit) || 20));
-      return { news: await market.news(symbolList(q.symbols, 30), limit) };
+      return { news: await (await marketFor(req)).news(symbolList(q.symbols, 30), limit) };
     });
 
     authed.get("/api/market/sparklines", async (req) => ({
-      sparklines: await market.sparklines(
+      sparklines: await (await marketFor(req)).sparklines(
         symbolList((req.query as { symbols?: string }).symbols, MAX_SNAPSHOT_SYMBOLS),
       ),
     }));

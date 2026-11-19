@@ -12,11 +12,13 @@ import { AlpacaProvider } from "./market/alpaca.js";
 import { ProviderError } from "./market/provider.js";
 import { SampleProvider } from "./market/sample.js";
 import { MarketService } from "./market/service.js";
+import { UserMarkets } from "./market/user-keys.js";
 import { createMailer, type Mailer } from "./notify/email.js";
 import { alertRoutes } from "./routes/alerts.js";
 import { authRoutes, requireUser } from "./routes/auth.js";
 import { calendarRoutes } from "./routes/calendar.js";
 import { dashboardRoutes } from "./routes/dashboard.js";
+import { dataKeyRoutes } from "./routes/data-key.js";
 import { marketRoutes } from "./routes/market.js";
 import { meRoutes } from "./routes/me.js";
 import { replayRoutes } from "./routes/replay.js";
@@ -37,6 +39,8 @@ export interface AppDeps {
   clock?: () => Date;
   /** Overrides the market-intel client (tests inject a fake fetch). */
   intel?: IntelClient | null;
+  /** fetch used for users' own Alpaca keys (tests). */
+  alpacaFetch?: typeof fetch;
 }
 
 /** Alpaca when keys are configured, otherwise clearly labelled sample data. */
@@ -118,7 +122,15 @@ export async function buildApp(config: Config, deps: AppDeps = {}): Promise<Fast
     const auth = createAuth(config, deps.db, deps.mailer ?? createMailer(config, app.log));
     await app.register(authRoutes, { auth, origin: config.WEB_ORIGIN });
     await app.register(meRoutes, { auth, db: deps.db });
-    await app.register(marketRoutes, { market, requireUser: requireUser(auth) });
+    const userMarkets = new UserMarkets(
+      deps.db,
+      market,
+      config.DATA_KEY_SECRET,
+      app.log,
+      deps.alpacaFetch,
+    );
+    await app.register(marketRoutes, { market, requireUser: requireUser(auth), userMarkets });
+    await app.register(dataKeyRoutes, { userMarkets, requireUser: requireUser(auth) });
     await app.register(stockRoutes, { intel, requireUser: requireUser(auth), clock: deps.clock });
     await app.register(dashboardRoutes, {
       db: deps.db,
