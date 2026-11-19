@@ -40,12 +40,7 @@ export function Sidebar() {
       >
         <div className="flex h-14 items-center gap-2 px-4">
           <LineChart className="size-6 shrink-0 text-accent" aria-hidden />
-          <span
-            className={cn(
-              "font-semibold tracking-tight",
-              collapsed && "md:sr-only",
-            )}
-          >
+          <span className={cn("font-semibold tracking-tight", collapsed && "md:sr-only")}>
             Papertrade
           </span>
           <button
@@ -109,11 +104,7 @@ export function Sidebar() {
             aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
             aria-expanded={!collapsed}
           >
-            {collapsed ? (
-              <ChevronsRight className="size-5" />
-            ) : (
-              <ChevronsLeft className="size-5" />
-            )}
+            {collapsed ? <ChevronsRight className="size-5" /> : <ChevronsLeft className="size-5" />}
             {!collapsed && <span>Collapse</span>}
           </button>
         </div>

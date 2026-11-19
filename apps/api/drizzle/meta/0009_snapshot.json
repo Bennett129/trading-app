@@ -166,12 +166,8 @@
           "name": "alerts_user_id_users_id_fk",
           "tableFrom": "alerts",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -289,12 +285,8 @@
           "name": "auth_accounts_user_id_users_id_fk",
           "tableFrom": "auth_accounts",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -353,12 +345,8 @@
           "name": "corporate_action_applications_account_id_paper_accounts_id_fk",
           "tableFrom": "corporate_action_applications",
           "tableTo": "paper_accounts",
-          "columnsFrom": [
-            "account_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["account_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -366,10 +354,7 @@
       "compositePrimaryKeys": {
         "corporate_action_applications_account_id_action_id_pk": {
           "name": "corporate_action_applications_account_id_action_id_pk",
-          "columns": [
-            "account_id",
-            "action_id"
-          ]
+          "columns": ["account_id", "action_id"]
         }
       },
       "uniqueConstraints": {},
@@ -413,12 +398,8 @@
           "name": "dashboards_user_id_users_id_fk",
           "tableFrom": "dashboards",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -500,12 +481,8 @@
           "name": "equity_snapshots_account_id_paper_accounts_id_fk",
           "tableFrom": "equity_snapshots",
           "tableTo": "paper_accounts",
-          "columnsFrom": [
-            "account_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["account_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -612,12 +589,8 @@
           "name": "fills_order_id_orders_id_fk",
           "tableFrom": "fills",
           "tableTo": "orders",
-          "columnsFrom": [
-            "order_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["order_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -625,12 +598,8 @@
           "name": "fills_account_id_paper_accounts_id_fk",
           "tableFrom": "fills",
           "tableTo": "paper_accounts",
-          "columnsFrom": [
-            "account_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["account_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -713,12 +682,8 @@
           "name": "ledger_entries_account_id_paper_accounts_id_fk",
           "tableFrom": "ledger_entries",
           "tableTo": "paper_accounts",
-          "columnsFrom": [
-            "account_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["account_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -800,12 +765,8 @@
           "name": "notes_user_id_users_id_fk",
           "tableFrom": "notes",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -922,12 +883,8 @@
           "name": "notifications_user_id_users_id_fk",
           "tableFrom": "notifications",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1225,12 +1182,8 @@
           "name": "orders_account_id_paper_accounts_id_fk",
           "tableFrom": "orders",
           "tableTo": "paper_accounts",
-          "columnsFrom": [
-            "account_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["account_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -1238,12 +1191,8 @@
           "name": "orders_parent_id_orders_id_fk",
           "tableFrom": "orders",
           "tableTo": "orders",
-          "columnsFrom": [
-            "parent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["parent_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1343,12 +1292,8 @@
           "name": "paper_accounts_user_id_users_id_fk",
           "tableFrom": "paper_accounts",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1408,12 +1353,8 @@
           "name": "positions_account_id_paper_accounts_id_fk",
           "tableFrom": "positions",
           "tableTo": "paper_accounts",
-          "columnsFrom": [
-            "account_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["account_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1421,10 +1362,7 @@
       "compositePrimaryKeys": {
         "positions_account_id_symbol_pk": {
           "name": "positions_account_id_symbol_pk",
-          "columns": [
-            "account_id",
-            "symbol"
-          ]
+          "columns": ["account_id", "symbol"]
         }
       },
       "uniqueConstraints": {},
@@ -1516,12 +1454,8 @@
           "name": "push_subscriptions_user_id_users_id_fk",
           "tableFrom": "push_subscriptions",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1531,9 +1465,7 @@
         "push_subscriptions_endpoint_unique": {
           "name": "push_subscriptions_endpoint_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "endpoint"
-          ]
+          "columns": ["endpoint"]
         }
       },
       "policies": {},
@@ -1630,12 +1562,8 @@
           "name": "replay_sessions_user_id_users_id_fk",
           "tableFrom": "replay_sessions",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1724,12 +1652,8 @@
           "name": "saved_screens_user_id_users_id_fk",
           "tableFrom": "saved_screens",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1817,12 +1741,8 @@
           "name": "sessions_user_id_users_id_fk",
           "tableFrom": "sessions",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1832,9 +1752,7 @@
         "sessions_token_unique": {
           "name": "sessions_token_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "token"
-          ]
+          "columns": ["token"]
         }
       },
       "policies": {},
@@ -1898,12 +1816,8 @@
           "name": "user_data_keys_user_id_users_id_fk",
           "tableFrom": "user_data_keys",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1972,9 +1886,7 @@
         "users_email_unique": {
           "name": "users_email_unique",
           "nullsNotDistinct": false,
-          "columns": [
-            "email"
-          ]
+          "columns": ["email"]
         }
       },
       "policies": {},
@@ -2085,12 +1997,8 @@
           "name": "watchlist_items_watchlist_id_watchlists_id_fk",
           "tableFrom": "watchlist_items",
           "tableTo": "watchlists",
-          "columnsFrom": [
-            "watchlist_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["watchlist_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -2098,10 +2006,7 @@
       "compositePrimaryKeys": {
         "watchlist_items_watchlist_id_symbol_pk": {
           "name": "watchlist_items_watchlist_id_symbol_pk",
-          "columns": [
-            "watchlist_id",
-            "symbol"
-          ]
+          "columns": ["watchlist_id", "symbol"]
         }
       },
       "uniqueConstraints": {},
@@ -2175,12 +2080,8 @@
           "name": "watchlists_user_id_users_id_fk",
           "tableFrom": "watchlists",
           "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -2196,122 +2097,67 @@
     "public.alert_direction": {
       "name": "alert_direction",
       "schema": "public",
-      "values": [
-        "above",
-        "below"
-      ]
+      "values": ["above", "below"]
     },
     "public.alert_kind": {
       "name": "alert_kind",
       "schema": "public",
-      "values": [
-        "price",
-        "trendline"
-      ]
+      "values": ["price", "trendline"]
     },
     "public.alert_status": {
       "name": "alert_status",
       "schema": "public",
-      "values": [
-        "active",
-        "triggered",
-        "disabled",
-        "expired"
-      ]
+      "values": ["active", "triggered", "disabled", "expired"]
     },
     "public.alert_trigger": {
       "name": "alert_trigger",
       "schema": "public",
-      "values": [
-        "touch",
-        "close"
-      ]
+      "values": ["touch", "close"]
     },
     "public.equity_kind": {
       "name": "equity_kind",
       "schema": "public",
-      "values": [
-        "intraday",
-        "close"
-      ]
+      "values": ["intraday", "close"]
     },
     "public.ledger_entry_kind": {
       "name": "ledger_entry_kind",
       "schema": "public",
-      "values": [
-        "deposit",
-        "buy",
-        "sell",
-        "dividend",
-        "split_adjust",
-        "reset"
-      ]
+      "values": ["deposit", "buy", "sell", "dividend", "split_adjust", "reset"]
     },
     "public.notification_kind": {
       "name": "notification_kind",
       "schema": "public",
-      "values": [
-        "alert",
-        "fill",
-        "order",
-        "account"
-      ]
+      "values": ["alert", "fill", "order", "account"]
     },
     "public.order_class": {
       "name": "order_class",
       "schema": "public",
-      "values": [
-        "simple",
-        "bracket",
-        "oco"
-      ]
+      "values": ["simple", "bracket", "oco"]
     },
     "public.order_side": {
       "name": "order_side",
       "schema": "public",
-      "values": [
-        "buy",
-        "sell"
-      ]
+      "values": ["buy", "sell"]
     },
     "public.order_status": {
       "name": "order_status",
       "schema": "public",
-      "values": [
-        "held",
-        "open",
-        "filled",
-        "canceled",
-        "rejected",
-        "expired"
-      ]
+      "values": ["held", "open", "filled", "canceled", "rejected", "expired"]
     },
     "public.order_type": {
       "name": "order_type",
       "schema": "public",
-      "values": [
-        "market",
-        "limit",
-        "stop",
-        "stop_limit",
-        "trailing_stop"
-      ]
+      "values": ["market", "limit", "stop", "stop_limit", "trailing_stop"]
     },
     "public.paper_account_status": {
       "name": "paper_account_status",
       "schema": "public",
-      "values": [
-        "active",
-        "archived"
-      ]
+      "values": ["active", "archived"]
     },
     "public.time_in_force": {
       "name": "time_in_force",
       "schema": "public",
-      "values": [
-        "day",
-        "gtc"
-      ]
+      "values": ["day", "gtc"]
     }
   },
   "schemas": {},
