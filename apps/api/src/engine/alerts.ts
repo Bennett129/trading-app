@@ -52,6 +52,13 @@ const crossed = (direction: "above" | "below", price: number, line: number) =>
 
 export class AlertService {
   private lastBarCheck = 0;
+  /**
+   * Active alerts, kept in memory so checking prices doesn't query the database every tick (which
+   * would keep a scale-to-zero Postgres awake). Null means "load again". Every write goes through
+   * this service, and the API runs as one process.
+   */
+  private active: AlertRow[] | null = null;
+  private version = 0;
 
   constructor(
     private readonly db: Db,
@@ -61,6 +68,20 @@ export class AlertService {
     private readonly clock: () => Date = () => new Date(),
     private readonly log?: FastifyBaseLogger,
   ) {}
+
+  private changed() {
+    this.version++;
+    this.active = null;
+  }
+
+  private async activeAlerts(): Promise<AlertRow[]> {
+    if (this.active) return this.active;
+    const version = this.version;
+    const rows = await this.db.select().from(alerts).where(eq(alerts.status, "active"));
+    // Changed while loading: use these rows once, but load again next time.
+    if (version === this.version) this.active = rows;
+    return rows;
+  }
 
   // -------------------------------------------------------------------------------------------
   // CRUD
@@ -129,6 +150,7 @@ export class AlertService {
         armedAt: now,
       })
       .returning();
+    this.changed();
     if (!row) throw new Error("alert insert returned no row");
     return toDto(row);
   }
@@ -183,6 +205,7 @@ export class AlertService {
       })
       .where(eq(alerts.id, id))
       .returning();
+    this.changed();
     if (!row) throw new NotFoundError("alert not found");
     return toDto(row);
   }
@@ -192,6 +215,7 @@ export class AlertService {
       .delete(alerts)
       .where(and(eq(alerts.id, id), eq(alerts.userId, userId)))
       .returning({ id: alerts.id });
+    this.changed();
     if (deleted.length === 0) throw new NotFoundError("alert not found");
   }
 
@@ -202,16 +226,20 @@ export class AlertService {
   /** One pass over active alerts. Returns how many fired. */
   async tick(): Promise<number> {
     const now = this.clock();
-    await this.db
-      .update(alerts)
-      .set({ status: "expired" })
-      .where(and(eq(alerts.status, "active"), lte(alerts.expiresAt, now)));
+    let active = await this.activeAlerts();
+    if (active.some((a) => a.expiresAt && a.expiresAt <= now)) {
+      await this.db
+        .update(alerts)
+        .set({ status: "expired" })
+        .where(and(eq(alerts.status, "active"), lte(alerts.expiresAt, now)));
+      this.changed();
+      active = await this.activeAlerts();
+    }
+    if (active.length === 0) return 0;
 
     const session = (await this.market.status()).session;
     if (session === "closed") return 0;
 
-    const active = await this.db.select().from(alerts).where(eq(alerts.status, "active"));
-    if (active.length === 0) return 0;
     const symbols = [...new Set(active.map((a) => a.symbol))];
     const snaps = await this.snapshots(symbols);
     const t = Math.floor(now.getTime() / 1000);
@@ -292,6 +320,7 @@ export class AlertService {
       await notify(tx, { userId: a.userId, kind: "alert", title, body, link, createdAt: now });
       return true;
     });
+    this.changed();
     if (!claimed) return false;
 
     if (a.email && this.mailer) {

@@ -72,6 +72,7 @@ export async function screenerRoutes(
       .insert(savedScreens)
       .values({ userId: req.user.id, ...body.data })
       .returning();
+    screener.screensChanged();
     return reply.code(201).send(toDto(row as typeof savedScreens.$inferSelect));
   });
 
@@ -88,6 +89,7 @@ export async function screenerRoutes(
       .where(and(eq(savedScreens.id, p.data.id), eq(savedScreens.userId, req.user.id)))
       .returning();
     if (!row) return reply.code(404).send({ error: "not_found" });
+    screener.screensChanged();
     return toDto(row);
   });
 

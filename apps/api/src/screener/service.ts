@@ -154,6 +154,8 @@ export class ScreenerService {
   private readonly queue = new Set<string>();
   private warming = false;
   private pausedUntil = 0;
+  /** New York date whose saved-screen run is finished, so the evening doesn't keep re-checking. */
+  private screensDoneFor = "";
   private timer: ReturnType<typeof setInterval> | null = null;
 
   constructor(
@@ -365,12 +367,27 @@ export class ScreenerService {
     const hours = isTradingDay(p.date) ? sessionHours(p.date) : null;
     const after =
       hours !== null && p.hour * 60 + p.minute >= hours.close.hour * 60 + hours.close.minute + 30;
-    if (!force && !after) return 0;
+    if (!force && (!after || this.screensDoneFor === p.date)) return 0;
 
+    this.screensDoneFor = p.date;
+    try {
+      return await this.runSavedScreens(now, p.date);
+    } catch (err) {
+      this.screensDoneFor = ""; // try again in 10 minutes
+      throw err;
+    }
+  }
+
+  /** A saved screen was added or edited: let today's run look again. */
+  screensChanged() {
+    this.screensDoneFor = "";
+  }
+
+  private async runSavedScreens(now: Date, date: string): Promise<number> {
     const screens = await this.db.select().from(savedScreens).where(eq(savedScreens.alert, true));
     let sent = 0;
     for (const s of screens) {
-      if (s.lastRunAt && nyParts(s.lastRunAt).date === p.date) continue;
+      if (s.lastRunAt && nyParts(s.lastRunAt).date === date) continue;
       const parsed = screenFiltersSchema.safeParse(s.filters);
       if (!parsed.success) continue;
       const result = await this.query(s.userId, { ...parsed.data, limit: 200 });

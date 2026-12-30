@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { Preferences } from "@trading/shared";
 import { ThemeProvider } from "next-themes";
 import { createContext, type ReactNode, useCallback, useContext, useMemo, useState } from "react";
+import { usePausePollingWhenIdle } from "@/lib/idle";
 import { htmlAttributes, writePreferencesCookie } from "@/lib/preferences";
 
 interface PreferencesContextValue {
@@ -37,6 +38,8 @@ export function Providers({
         defaultOptions: { queries: { staleTime: 15_000, retry: 1, refetchOnWindowFocus: false } },
       }),
   );
+
+  usePausePollingWhenIdle();
 
   const update = useCallback((patch: Partial<Preferences>) => {
     setPrefs((prev) => {

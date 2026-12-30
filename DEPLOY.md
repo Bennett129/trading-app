@@ -102,6 +102,11 @@ equity snapshots run on timers inside the process; two copies would process orde
   others. The footer already says the data is not investment advice.
 - **Cold starts**: Neon's free tier sleeps when idle; the first request after a pause takes a
   second or two longer.
+- **Neon's free quota** (100 CU-hours a month, 400 hours at 0.25 CU): background jobs only query
+  during market hours or when something changed, about 7 hours on a trading day. Cap the compute at
+  0.25 CU, and don't add jobs that query on a timer around the clock. If the quota runs out, sign-in
+  fails with "Could not send the link" and the API logs SQLSTATE `53000`. The API keeps open-order
+  and alert state in memory, so rows edited by hand in the database need an API restart.
 - **Changing secrets**: a new `DATA_KEY_SECRET` makes stored user keys unreadable (users re-enter
   them); new VAPID keys mean everyone turns push on again.
 - **Rollbacks**: Railway and Vercel both keep previous deployments; migrations are additive, so

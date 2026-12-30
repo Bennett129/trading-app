@@ -14,11 +14,23 @@ export interface NewNotification {
   createdAt?: Date;
 }
 
+const listeners = new Set<() => void>();
+
+/**
+ * Calls `listener` whenever notifications are written in this process; returns an unsubscribe.
+ * The surrounding transaction may not have committed yet when it runs.
+ */
+export function onNotify(listener: () => void) {
+  listeners.add(listener);
+  return () => void listeners.delete(listener);
+}
+
 /** Records in-app notifications. Pass a transaction so they commit with what they describe. */
 export async function notify(db: Db | Tx, items: NewNotification | NewNotification[]) {
   const list = Array.isArray(items) ? items : [items];
   if (list.length === 0) return;
   await db.insert(notifications).values(list.map((n) => ({ ...n, link: n.link ?? null })));
+  for (const listener of listeners) listener();
 }
 
 const toDto = (n: typeof notifications.$inferSelect): Notification => ({

@@ -120,6 +120,13 @@ export class TradingEngine {
   private lastIntradaySnapshot = 0;
   private lastCloseSnapshotDate = "";
   private lastCorporateActions = 0;
+  private lastCorporateActionsDate = "";
+  /**
+   * What the last look at the orders table found; null means "look again". Lets an idle tick skip
+   * the database, so a scale-to-zero Postgres can sleep. Relies on the API being one process.
+   */
+  private openOrders: { any: boolean; nextExpiry: number | null } | null = null;
+  private ordersVersion = 0;
 
   constructor(
     private readonly db: Db,
@@ -403,6 +410,14 @@ export class TradingEngine {
   }
 
   async place(userId: string, input: PlaceOrder): Promise<Order> {
+    try {
+      return await this.placeOrder(userId, input);
+    } finally {
+      this.ordersChanged();
+    }
+  }
+
+  private async placeOrder(userId: string, input: PlaceOrder): Promise<Order> {
     const account = await this.accountFor(userId);
 
     if (input.clientOrderId) {
@@ -586,6 +601,14 @@ export class TradingEngine {
    * buying power at the new price. Trailing stops move by their trail, not here.
    */
   async amend(userId: string, orderId: string, input: AmendOrder): Promise<Order> {
+    try {
+      return await this.amendOrder(userId, orderId, input);
+    } finally {
+      this.ordersChanged();
+    }
+  }
+
+  private async amendOrder(userId: string, orderId: string, input: AmendOrder): Promise<Order> {
     const parsed = amendOrderSchema.safeParse(input);
     if (!parsed.success) {
       throw new OrderRejectedError(parsed.error.issues[0]?.message ?? "Invalid change");
@@ -966,22 +989,51 @@ export class TradingEngine {
     this.timer = null;
   }
 
-  /** One pass: expire, fill what's fillable, record equity, apply corporate actions. */
+  /** Makes the next tick re-read the orders table. */
+  private ordersChanged() {
+    this.ordersVersion++;
+    this.openOrders = null;
+  }
+
+  private async loadOpenOrders() {
+    const version = this.ordersVersion;
+    const rows = await this.db
+      .select({ expiresAt: orders.expiresAt })
+      .from(orders)
+      .where(eq(orders.status, "open"));
+    const expiries = rows.flatMap((r) => (r.expiresAt ? [r.expiresAt.getTime()] : []));
+    const found = {
+      any: rows.length > 0,
+      nextExpiry: expiries.length ? Math.min(...expiries) : null,
+    };
+    // An order placed while we were reading may be missing from `rows`: look again next tick.
+    if (version === this.ordersVersion) this.openOrders = found;
+    return found;
+  }
+
+  /**
+   * One pass: expire, fill what's fillable, record equity, apply corporate actions. Only queries
+   * the database when one of those is due.
+   */
   async tick(): Promise<{ filled: number; expired: number }> {
     if (this.ticking) return { filled: 0, expired: 0 };
     this.ticking = true;
     try {
       const now = this.clock();
-      const expired = await this.db
-        .update(orders)
-        .set({ status: "expired", closedAt: now, reservedCash: "0" })
-        .where(and(eq(orders.status, "open"), lte(orders.expiresAt, now)))
-        .returning({
-          id: orders.id,
-          accountId: orders.accountId,
-          symbol: orders.symbol,
-          side: orders.side,
-        });
+      let open = this.openOrders ?? (await this.loadOpenOrders());
+      const expiryDue = open.nextExpiry !== null && open.nextExpiry <= now.getTime();
+      const expired = expiryDue
+        ? await this.db
+            .update(orders)
+            .set({ status: "expired", closedAt: now, reservedCash: "0" })
+            .where(and(eq(orders.status, "open"), lte(orders.expiresAt, now)))
+            .returning({
+              id: orders.id,
+              accountId: orders.accountId,
+              symbol: orders.symbol,
+              side: orders.side,
+            })
+        : [];
       if (expired.length) {
         const owners = await this.db
           .select({ id: paperAccounts.id, userId: paperAccounts.userId })
@@ -1020,14 +1072,30 @@ export class TradingEngine {
           );
       }
 
-      if (now.getTime() - this.lastCorporateActions >= CORPORATE_ACTIONS_MS) {
+      if (expiryDue) {
+        this.ordersChanged();
+        open = await this.loadOpenOrders();
+      }
+
+      const status = await this.market.status();
+      // Once per New York date (ex-dates and payable dates are dates), then hourly in the session.
+      const today = nyParts(now).date;
+      if (
+        this.lastCorporateActionsDate !== today ||
+        (status.session === "open" &&
+          now.getTime() - this.lastCorporateActions >= CORPORATE_ACTIONS_MS)
+      ) {
+        this.lastCorporateActionsDate = today;
         this.lastCorporateActions = now.getTime();
         await applyCorporateActions(this.db, this.market, now, this.log);
       }
 
-      const status = await this.market.status();
       let filled = 0;
-      if (status.session === "open") filled = await this.fillOpenOrders(now);
+      if (status.session === "open" && open.any) {
+        filled = await this.fillOpenOrders(now);
+        // Fills close orders and can open bracket exits.
+        if (filled) this.ordersChanged();
+      }
       await this.recordEquityIfDue(now, status.session);
       return { filled, expired: expired.length };
     } catch (err) {
@@ -1044,7 +1112,10 @@ export class TradingEngine {
       .from(orders)
       .where(eq(orders.status, "open"))
       .orderBy(asc(orders.createdAt));
-    if (open.length === 0) return 0;
+    if (open.length === 0) {
+      this.ordersChanged(); // cancelled since we last looked
+      return 0;
+    }
     let filled = 0;
     const symbols = [...new Set(open.map((o) => o.symbol))];
     const snaps: Record<string, Snapshot> = {};

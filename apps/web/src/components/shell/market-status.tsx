@@ -1,5 +1,6 @@
 "use client";
 
+import { focusManager } from "@tanstack/react-query";
 import { approximateUsSession, type MarketSession, marketStatusSchema } from "@trading/shared";
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/cn";
@@ -41,7 +42,10 @@ export function MarketStatus() {
       }
     };
     void load();
-    const id = setInterval(load, 60_000);
+    // Same rule as React Query's polling: nothing while the tab is hidden or idle.
+    const id = setInterval(() => {
+      if (focusManager.isFocused()) void load();
+    }, 60_000);
     return () => {
       cancelled = true;
       clearInterval(id);

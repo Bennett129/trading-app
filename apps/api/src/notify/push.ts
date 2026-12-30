@@ -9,6 +9,7 @@ import type { FastifyBaseLogger } from "fastify";
 import { sendNotification, WebPushError } from "web-push";
 import type { Db } from "../db/client.js";
 import { notifications, pushSubscriptions } from "../db/schema.js";
+import { onNotify } from "./notifications.js";
 
 export interface VapidConfig {
   publicKey: string;
@@ -39,17 +40,25 @@ const webPushSender: PushSender = (target, payload, vapid) =>
 /** Notifications older than this when the sender sees them are marked handled but not pushed. */
 const PUSH_WINDOW_MS = 15 * 60 * 1000;
 const BATCH = 200;
+/**
+ * How long to keep polling after a notification is written: long enough for its transaction to
+ * commit. Outside this window the sender leaves the database alone.
+ */
+const POLL_AFTER_NOTIFY_MS = 30_000;
 /** Give up on a subscription after this many consecutive non-permanent failures. */
 const MAX_FAILURES = 10;
 
 /**
  * Web push. Notifications are written by the engine/alerts inside their transactions; this
- * sender polls for unpushed rows every few seconds, so a rolled-back change never sends a push.
+ * sender polls for unpushed rows for a short while after each write, so a rolled-back change never
+ * sends a push and an idle app never queries the database.
  * Payloads are encrypted for each browser (RFC 8291), so the push service can't read them.
  */
 export class PushService {
   private timer: NodeJS.Timeout | null = null;
   private running = false;
+  private pollUntil = 0;
+  private unsubscribe: (() => void) | null = null;
 
   constructor(
     private readonly db: Db,
@@ -220,11 +229,19 @@ export class PushService {
 
   start(intervalMs = 3000) {
     if (!this.vapid || this.timer) return;
+    const wake = () => {
+      this.pollUntil = Date.now() + POLL_AFTER_NOTIFY_MS;
+    };
+    wake(); // pick up anything left over from before a restart
+    this.unsubscribe = onNotify(wake);
     this.timer = setInterval(() => {
-      if (this.running) return;
+      if (this.running || Date.now() > this.pollUntil) return;
       this.running = true;
       this.flush()
-        .catch((err) => this.log?.error({ err }, "push flush failed"))
+        .catch((err) => {
+          wake(); // keep trying until the database answers
+          this.log?.error({ err }, "push flush failed");
+        })
         .finally(() => {
           this.running = false;
         });
@@ -235,5 +252,7 @@ export class PushService {
   stop() {
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
+    this.unsubscribe?.();
+    this.unsubscribe = null;
   }
 }
